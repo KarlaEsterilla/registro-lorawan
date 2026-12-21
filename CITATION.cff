@@ -8,7 +8,7 @@ authors:
   - family-names: "Barrera Saavedra"
     given-names: "Karla Victoria"
     affiliation: "Universidad de Cuenca"
-repository-code: "https://github.com/USUARIO/registro-lorawan"
+repository-code: "https://github.com/KarlaEsterilla/registro-lorawan"
 keywords:
   - LoRaWAN
   - espectro radioeléctrico
