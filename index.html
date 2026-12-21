@@ -1,0 +1,1934 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Registro de redes LoRaWAN — prototipo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --papel: #F4F5F2;
+  --superficie: #FFFFFF;
+  --tinta: #17202A;
+  --tenue: #56616D;
+  --linea: #D2D8DE;
+  --udbl: #2360A5;
+  --udbl-tinte: #DCE7F4;
+  --udbl-fuerte: #194678;
+  --imt: #8C95A0;
+  --imt-tinte: #E3E6E9;
+  --sp: #B07D22;
+  --sp-tinte: #F2E3C3;
+  --fuera: #ECEEF0;
+  --error: #AE3328;
+  --error-tinte: #F7DFDC;
+  --aviso: #8F560B;
+  --aviso-tinte: #F5E8D1;
+  --ok: #2B7347;
+  --ok-tinte: #DCEFE2;
+  --info: #3B5872;
+  --info-tinte: #E2E9EF;
+  --texto-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --texto-base: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  color-scheme: light;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --papel: #0F1419; --superficie: #161C23; --tinta: #E4E9EF; --tenue: #9BA7B4; --linea: #2B3540;
+    --udbl: #78A9E2; --udbl-tinte: #172F4B; --udbl-fuerte: #A9C9F0;
+    --imt: #6E7883; --imt-tinte: #222A33; --sp: #D9A74C; --sp-tinte: #382D17; --fuera: #1A2027;
+    --error: #EE8074; --error-tinte: #3A1D1A; --aviso: #E2A851; --aviso-tinte: #392A14;
+    --ok: #71C291; --ok-tinte: #163020; --info: #A3BBD0; --info-tinte: #1C2935;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --papel: #0F1419; --superficie: #161C23; --tinta: #E4E9EF; --tenue: #9BA7B4; --linea: #2B3540;
+  --udbl: #78A9E2; --udbl-tinte: #172F4B; --udbl-fuerte: #A9C9F0;
+  --imt: #6E7883; --imt-tinte: #222A33; --sp: #D9A74C; --sp-tinte: #382D17; --fuera: #1A2027;
+  --error: #EE8074; --error-tinte: #3A1D1A; --aviso: #E2A851; --aviso-tinte: #392A14;
+  --ok: #71C291; --ok-tinte: #163020; --info: #A3BBD0; --info-tinte: #1C2935;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: inherit; }
+html { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 16px); height: 100%; }
+body {
+  margin: 0; background: var(--papel); color: var(--tinta);
+  font-family: var(--texto-base); font-size: 16px; line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+  z-index: 10; background: var(--papel);
+}
+h1, h2, h3 { font-family: var(--texto-display); font-weight: 600; letter-spacing: 0.01em; line-height: 1.1; margin: 0; }
+p { margin: 0 0 0.75em; }
+a { color: var(--udbl); }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--udbl); outline-offset: 2px; }
+
+.cabecera { max-width: 1200px; margin: 0 auto; padding: 32px 24px 8px; }
+.cabecera h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); }
+.bajada { max-width: 68ch; color: var(--tenue); margin-top: 10px; }
+.regla { margin: 24px 0 0; padding: 16px 0 0; border-top: 1px solid var(--linea); }
+.regla svg { width: 100%; height: auto; display: block; overflow: visible; }
+.regla figcaption { color: var(--tenue); font-size: 0.875rem; margin-top: 6px; max-width: 90ch; }
+.regla-scroll { overflow-x: auto; }
+.regla-scroll svg { min-width: 640px; }
+
+.disposicion {
+  max-width: 1200px; margin: 0 auto; padding: 24px 24px 64px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 48px; align-items: start;
+}
+@media (max-width: 960px) { .disposicion { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
+
+.paso { position: relative; padding: 4px 0 28px 28px; border-left: 3px solid var(--linea); margin-bottom: 8px; }
+.paso[data-estado="ok"] { border-left-color: var(--ok); }
+.paso[data-estado="error"] { border-left-color: var(--error); }
+.paso-cabeza { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 14px; }
+.paso-cabeza h2 { font-size: 1.75rem; }
+.paso-num { font-family: var(--texto-display); font-weight: 500; font-size: 1.1rem; color: var(--tenue); }
+.paso-estado { font-size: 0.85rem; color: var(--tenue); }
+.paso[data-estado="ok"] .paso-estado { color: var(--ok); }
+.paso[data-estado="error"] .paso-estado { color: var(--error); }
+.paso > p.ayuda { color: var(--tenue); max-width: 70ch; }
+
+.campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px 18px; margin-bottom: 14px; }
+.campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.campo.ancho { grid-column: 1 / -1; }
+label, .etiqueta { font-weight: 700; font-size: 0.9rem; }
+.nota { font-size: 0.82rem; color: var(--tenue); }
+input[type="text"], input[type="email"], input[type="tel"], input[type="number"], select, textarea {
+  width: 100%; padding: 9px 10px; border: 1px solid var(--linea); border-radius: 4px;
+  background: var(--superficie); min-height: 42px;
+}
+textarea { box-sizing: border-box; min-height: 120px; font-size: 0.82rem; line-height: 1.4; resize: vertical; }
+input[type="number"] { font-variant-numeric: tabular-nums; }
+.marcar { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: 0.95rem; }
+.marcar input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+
+fieldset { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
+legend { font-weight: 700; font-size: 0.9rem; padding: 0; margin-bottom: 8px; }
+.regimenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.regimen { position: relative; display: block; border: 1px solid var(--linea); border-radius: 6px; padding: 12px 14px 12px 42px; background: var(--superficie); cursor: pointer; }
+.regimen input { position: absolute; left: 14px; top: 15px; width: 18px; height: 18px; }
+.regimen strong { display: block; font-size: 1rem; }
+.regimen span { display: block; color: var(--tenue); font-size: 0.86rem; font-weight: 400; }
+.regimen:has(input:checked) { border-color: var(--udbl); background: var(--udbl-tinte); }
+.bloque-regimen { border-left: 2px solid var(--udbl); padding: 2px 0 2px 16px; margin: 6px 0 14px; }
+
+.equipo { border: 1px solid var(--linea); border-radius: 6px; background: var(--superficie); padding: 16px; margin-bottom: 14px; }
+.equipo-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.equipo-cabeza h3 { font-size: 1.3rem; }
+.lecturas { display: flex; flex-wrap: wrap; gap: 6px 22px; padding-top: 10px; border-top: 1px dashed var(--linea); font-size: 0.9rem; }
+.lecturas b { font-variant-numeric: tabular-nums; }
+.interpretada { font-size: 0.82rem; color: var(--tenue); min-height: 1.2em; }
+.interpretada.mal { color: var(--error); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--linea); background: var(--superficie); border-radius: 4px; padding: 6px 10px; min-height: 40px; cursor: pointer; font-family: var(--texto-display); font-size: 1.02rem; font-weight: 500; }
+.chip small { display: block; font-family: var(--texto-base); font-size: 0.7rem; color: var(--tenue); }
+.chip[aria-pressed="true"] { background: var(--udbl); border-color: var(--udbl); color: #FFFFFF; }
+.chip[aria-pressed="true"] small { color: #E8F0FA; }
+
+.boton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 16px; border-radius: 4px; border: 1px solid var(--udbl); background: var(--udbl); color: #FFFFFF; font-weight: 700; cursor: pointer; }
+.boton.secundario { background: transparent; color: var(--udbl); }
+.boton.discreto { background: transparent; border-color: var(--linea); color: var(--tinta); font-weight: 400; }
+.boton.peligro { background: transparent; border-color: var(--error); color: var(--error); }
+.boton:disabled { opacity: 0.45; cursor: not-allowed; }
+.acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+
+.estado-col { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); display: flex; flex-direction: column; gap: 28px; }
+@media (max-width: 960px) { .estado-col { position: static; } }
+.panel h2 { font-size: 1.35rem; margin-bottom: 8px; }
+.contadores { display: flex; gap: 18px; margin-bottom: 10px; font-size: 0.95rem; }
+.contadores b { font-family: var(--texto-display); font-size: 1.8rem; font-weight: 600; margin-right: 4px; }
+.c-error b { color: var(--error); }
+.c-aviso b { color: var(--aviso); }
+.mensajes { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow: auto; border-top: 1px solid var(--linea); }
+.mensajes li { border-bottom: 1px solid var(--linea); }
+.mensajes button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 9px 4px 9px 14px; cursor: pointer; position: relative; font-size: 0.88rem; line-height: 1.4; }
+.mensajes button::before { content: ""; position: absolute; left: 0; top: 12px; width: 6px; height: 6px; border-radius: 50%; background: var(--info); }
+.mensajes .error button::before { background: var(--error); }
+.mensajes .aviso button::before { background: var(--aviso); }
+.mensajes .norma { display: block; color: var(--tenue); font-size: 0.76rem; margin-top: 2px; }
+.mensajes .vacio { padding: 10px 0; color: var(--ok); font-size: 0.9rem; }
+
+.mapa svg { width: 100%; height: auto; display: block; background: var(--superficie); border: 1px solid var(--linea); border-radius: 6px; }
+.lista-registro { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--linea); }
+.lista-registro li { padding: 9px 0; border-bottom: 1px solid var(--linea); font-size: 0.9rem; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.lista-registro .meta { color: var(--tenue); font-size: 0.8rem; display: block; }
+.enlace-boton { background: none; border: 0; color: var(--error); cursor: pointer; padding: 4px; min-height: 32px; font-size: 0.82rem; }
+
+details.parametros summary { cursor: pointer; font-family: var(--texto-display); font-size: 1.35rem; font-weight: 600; }
+details.parametros .campos { margin-top: 10px; grid-template-columns: 1fr 1fr; }
+
+.resumen-final { background: var(--superficie); border: 1px solid var(--linea); border-radius: 6px; padding: 16px; margin-bottom: 12px; }
+.resumen-final dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; font-size: 0.92rem; }
+.resumen-final dt { color: var(--tenue); }
+.resumen-final dd { margin: 0; font-variant-numeric: tabular-nums; }
+.mensaje-vivo { min-height: 1.5em; font-size: 0.92rem; margin-top: 8px; }
+.mensaje-vivo.ok { color: var(--ok); }
+.mensaje-vivo.mal { color: var(--error); }
+
+.pie { max-width: 1200px; margin: 0 auto; padding: 0 24px 40px; color: var(--tenue); font-size: 0.82rem; }
+.oculto { display: none !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .regla rect.sel { transition: fill 160ms ease; }
+}
+.privacidad { border: 1px solid var(--linea); border-radius: 6px; background: var(--superficie); padding: 10px 14px; margin: 0 0 18px; }
+.privacidad summary { cursor: pointer; font-weight: 700; font-size: 0.95rem; }
+.privacidad p, .privacidad li { font-size: 0.88rem; color: var(--tinta); }
+.privacidad ul { margin: 8px 0 4px; padding-left: 20px; }
+.privacidad .resumen-privacidad { color: var(--tenue); font-size: 0.88rem; margin: 6px 0 0; }
+.declaracion { border-left: 3px solid var(--udbl); padding: 2px 0 2px 12px; margin: 0 0 12px; }
+.declaracion .nota { display: block; margin-top: 2px; }
+.campo.oculto-plan { display: none; }
+.lecturas .tenue { color: var(--tenue); }
+input[type="file"].oculto { display: none !important; }
+
+/* Acceso: descarga del aplicativo y modo sin conexión */
+.acceso { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 16px; }
+.acceso .nota { max-width: 60ch; }
+.banda-offline { margin: 14px 0 0; padding: 10px 14px; border-radius: 6px; background: var(--aviso-tinte); color: var(--tinta); border-left: 4px solid var(--aviso); max-width: 90ch; font-size: 0.92rem; }
+
+/* Estado del expediente del titular */
+.mi-estado { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--linea); border-radius: 6px; background: var(--superficie); font-size: 0.92rem; }
+.mi-estado:empty { display: none; }
+.mi-estado p { margin: 0 0 6px; }
+.mi-estado .acciones { margin-top: 6px; }
+.chip-estado { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 0.82rem; font-weight: 700; background: var(--info-tinte); color: var(--info); white-space: nowrap; }
+.chip-estado.recibido { background: var(--info-tinte); color: var(--info); }
+.chip-estado.revision { background: var(--aviso-tinte); color: var(--aviso); }
+.chip-estado.inscrito { background: var(--ok-tinte); color: var(--ok); }
+.chip-estado.observado { background: var(--error-tinte); color: var(--error); }
+.chip-estado.baja { background: var(--imt-tinte); color: var(--tenue); }
+
+/* Bandeja de la ARCOTEL */
+.arcotel { max-width: 1200px; margin: 0 auto 48px; padding: 28px 24px 8px; border-top: 4px solid var(--udbl); }
+.arcotel h2 { font-size: 2rem; }
+.arcotel h3 { font-size: 1.35rem; margin: 18px 0 8px; }
+.arcotel .bajada { margin-bottom: 18px; }
+.cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.cifra { background: var(--superficie); border: 1px solid var(--linea); border-radius: 6px; padding: 12px 14px; }
+.cifra b { display: block; font-family: var(--texto-display); font-size: 2rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cifra span { color: var(--tenue); font-size: 0.85rem; }
+.filtros { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 12px; }
+.filtros .campo { min-width: 160px; flex: 1 1 160px; }
+.filtros .acciones { margin: 0; }
+.scroll { overflow-x: auto; }
+.tabla { width: 100%; border-collapse: collapse; font-size: 0.88rem; background: var(--superficie); }
+.tabla th, .tabla td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--linea); vertical-align: top; }
+.tabla th { font-size: 0.8rem; color: var(--tenue); font-weight: 700; background: var(--papel); }
+.tabla td.num, .tabla th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tabla tr.sel td { background: var(--udbl-tinte); }
+.tabla .meta { display: block; color: var(--tenue); font-size: 0.78rem; }
+.detalle { margin-top: 18px; padding: 16px; background: var(--superficie); border: 1px solid var(--udbl); border-radius: 6px; }
+.detalle dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 8px; font-size: 0.9rem; }
+.detalle dt { color: var(--tenue); }
+.detalle dd { margin: 0; overflow-wrap: anywhere; }
+.dictamen { display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); gap: 12px 16px; align-items: start; margin-top: 10px; }
+@media (max-width: 700px) { .dictamen { grid-template-columns: minmax(0, 1fr); } }
+.dictamen textarea { min-height: 72px; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<header class="cabecera">
+  <h1>Registro de redes LoRaWAN</h1>
+  <p class="bajada">Prototipo de aplicativo para declarar redes LoRaWAN en la banda de 915–928 MHz. Reemplaza los formularios de estaciones centrales y remotas por la declaración de concentradores y de flotas de dispositivos, valida cada dato con la normativa vigente y con los parámetros de la propuesta regulatoria y presenta el expediente a la ARCOTEL, que lo recibe y lo revisa en su bandeja.</p>
+  <div class="acceso" id="acceso">
+    <button type="button" class="boton secundario" id="descargar-app">Descargar el aplicativo (HTML)</button>
+    <button type="button" class="boton discreto oculto" id="ir-arcotel">Ir a la bandeja de la ARCOTEL</button>
+    <span class="nota">Como con el AVIS, puedes descargar el aplicativo, llenar el expediente sin conexión y presentarlo después; o llenarlo y presentarlo aquí, en línea.</span>
+  </div>
+  <p class="mensaje-vivo" id="acceso-msg" role="status" aria-live="polite"></p>
+  <p class="banda-offline oculto" id="banda-offline" role="note">Esta versión funciona sin servidor: puedes llenar el expediente, validarlo y descargarlo en formato JSON para entregarlo a la ARCOTEL. La presentación en línea, el registro público de concentradores y la bandeja de la ARCOTEL necesitan que el aplicativo esté conectado a una base de datos institucional.</p>
+  <figure class="regla">
+    <div class="regla-scroll"><svg id="regla" viewBox="0 0 1000 178" role="img" aria-labelledby="regla-desc"><desc id="regla-desc">Regla de la banda de 900 a 930 MHz con las subbandas AU915 seleccionadas en este expediente.</desc></svg></div>
+    <figcaption>Las subbandas que declaras se resaltan en la regla. Las fracciones sobre cada subbanda indican en cuántos de los 9 puntos de la campaña de medición en Cuenca (12 de octubre de 2026) hubo emisiones; son una referencia, no una restricción.</figcaption>
+  </figure>
+</header>
+
+<main class="disposicion">
+  <div class="pasos">
+
+    <section class="paso" id="paso-rl1" data-paso="RL-1" aria-labelledby="t-rl1">
+      <div class="paso-cabeza"><span class="paso-num">RL-1</span><h2 id="t-rl1">Titular y régimen</h2><span class="paso-estado" data-estado-de="RL-1"></span></div>
+      <details class="privacidad" id="aviso-privacidad">
+        <summary>Aviso de privacidad: qué datos se piden, para qué y qué se publica</summary>
+        <p class="resumen-privacidad">El borrador se guarda solo en tu navegador. Al presentar el expediente en RL-5, se almacena en la base de datos del aplicativo, donde solo lo ven la ARCOTEL y tú; el registro público muestra únicamente los datos técnicos que autorices. Es un prototipo académico: usa datos ficticios.</p>
+        <ul>
+          <li><strong>Finalidad:</strong> preparar la declaración técnica para registrar una red LoRaWAN en la banda de 915–928 MHz y coordinar el uso de la banda entre redes.</li>
+          <li><strong>Responsable y base legal en un trámite real:</strong> la ARCOTEL, en ejercicio de sus competencias sobre el espectro radioeléctrico (LOT, arts. 96 y 144; LOPDP, art. 7, num. 4). Este prototipo académico no es un trámite oficial.</li>
+          <li><strong>Datos que se piden:</strong> identificación y contacto del titular, datos técnicos de la red y, si los conoces, los datos de contacto de protección de datos personales.</li>
+          <li><strong>Qué se publica, solo si lo autorizas:</strong> el nombre de la red, el régimen y, por concentrador, la ubicación redondeada a unos 100 m, las subbandas, la PIRE, el alcance estimado y el tiempo de permanencia. No se publican la identificación ni el contacto del titular, el nombre del sitio, el EUI ni los certificados.</li>
+          <li><strong>Dónde se guarda:</strong> el expediente presentado, con los datos del titular, se almacena en la base de datos del aplicativo, en una colección que solo pueden leer tu cuenta y la ARCOTEL (en este prototipo, la persona propietaria y quienes editan la página); el dictamen de la ARCOTEL se guarda aparte y solo ella puede escribirlo. En un trámite real, la base estaría en los servidores de la ARCOTEL.</li>
+          <li><strong>Identificador interno:</strong> el expediente y la inscripción se guardan con un identificador interno de tu cuenta, que no muestra tu nombre ni tu correo. La fecha de cada inscripción es visible, así que una inscripción podría asociarse a quien la hizo.</li>
+          <li><strong>Tus derechos:</strong> puedes corregir el borrador en cualquier momento, descargar el expediente, actualizarlo presentándolo de nuevo, dar de baja la red y borrar el borrador con «Empezar un expediente nuevo» (derechos de acceso, rectificación, eliminación, oposición y portabilidad de la LOPDP).</li>
+        </ul>
+      </details>
+      <div class="campos">
+        <div class="campo">
+          <label for="f-tipoPersona">Tipo de titular</label>
+          <select id="f-tipoPersona" data-ruta="titular.tipoPersona">
+            <option value="juridica">Persona jurídica privada</option>
+            <option value="publica">Entidad o empresa pública</option>
+            <option value="natural">Persona natural</option>
+            <option value="eps">Organización de la economía popular y solidaria</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="f-identificacion" id="l-identificacion">RUC</label>
+          <input type="text" id="f-identificacion" inputmode="numeric" autocomplete="off" data-ruta="titular.identificacion">
+        </div>
+        <div class="campo ancho">
+          <label for="f-nombre">Nombre o razón social</label>
+          <input type="text" id="f-nombre" autocomplete="organization" data-ruta="titular.nombre">
+        </div>
+        <div class="campo">
+          <label for="f-correo">Correo de contacto</label>
+          <input type="email" id="f-correo" autocomplete="email" data-ruta="titular.correo">
+        </div>
+        <div class="campo">
+          <label for="f-telefono">Teléfono</label>
+          <input type="tel" id="f-telefono" autocomplete="tel" data-ruta="titular.telefono">
+        </div>
+      </div>
+
+      <fieldset>
+        <legend>Régimen de la red</legend>
+        <div class="regimenes" id="regimenes">
+          <label class="regimen"><input type="radio" name="regimen" value="privada" data-ruta="regimen"><strong>Red privada</strong><span>Uso propio, sin servicio a terceros. Título: registro de operación de red privada (autorización si el titular es público) y registro de uso de UDBL.</span></label>
+          <label class="regimen"><input type="radio" name="regimen" value="servicio" data-ruta="regimen"><strong>Servicio de conectividad IoT</strong><span>Conectividad a terceros. Título: registro de servicios (autorización si es empresa pública); los prestadores portador y de acceso a Internet no requieren título adicional.</span></label>
+          <label class="regimen"><input type="radio" name="regimen" value="comunitaria" data-ruta="regimen"><strong>Red comunitaria</strong><span>Sin fines de lucro ni uso comercial, para una o varias comunidades. Requiere inscripción.</span></label>
+          <label class="regimen"><input type="radio" name="regimen" value="experimental" data-ruta="regimen"><strong>Uso experimental</strong><span>Investigación o pruebas de equipos, sin fines comerciales. Título: autorización temporal de uso de frecuencias.</span></label>
+        </div>
+      </fieldset>
+
+      <div class="bloque-regimen" data-regimen="privada">
+        <label class="marcar"><input type="checkbox" id="f-usoPropio" data-ruta="regimenDatos.usoPropio"> La red se usará solo para los fines propios del titular y no prestará servicios a terceros.</label>
+      </div>
+      <div class="bloque-regimen" data-regimen="servicio">
+        <label class="marcar" style="margin-bottom:12px"><input type="checkbox" id="f-yaPrestador" data-ruta="regimenDatos.yaPrestador"> El titular ya presta el servicio portador o de acceso a Internet.</label>
+        <div class="campos">
+          <div class="campo"><label for="f-tituloServicio">Título de registro de servicios</label><input type="text" id="f-tituloServicio" data-ruta="regimenDatos.tituloServicio"><span class="nota">Número del título o «en trámite».</span></div>
+          <div class="campo"><label for="f-isp">Proveedor autorizado de acceso a Internet</label><input type="text" id="f-isp" data-ruta="regimenDatos.isp"></div>
+        </div>
+      </div>
+      <div class="bloque-regimen" data-regimen="comunitaria">
+        <label class="marcar"><input type="checkbox" id="f-sinLucro" data-ruta="regimenDatos.sinLucro"> El titular es una organización sin fines de lucro o de la economía popular y solidaria.</label>
+        <label class="marcar" style="margin-top:8px"><input type="checkbox" id="f-sinUsoComercial" data-ruta="regimenDatos.sinUsoComercial"> La red no tendrá uso comercial.</label>
+        <div class="campos" style="margin-top:12px">
+          <div class="campo"><label for="f-comunidad">Comunidad atendida</label><input type="text" id="f-comunidad" data-ruta="regimenDatos.comunidad"></div>
+          <div class="campo"><label for="f-zona">Tipo de parroquia</label>
+            <select id="f-zona" data-ruta="regimenDatos.zona"><option value="rural">Rural</option><option value="urbano_marginal">Urbano-marginal</option><option value="fronteriza">Fronteriza</option><option value="urbana">Urbana</option></select></div>
+        </div>
+      </div>
+      <div class="bloque-regimen" data-regimen="experimental">
+        <div class="campos">
+          <div class="campo"><label for="f-institucion">Institución responsable</label><input type="text" id="f-institucion" data-ruta="regimenDatos.institucion"></div>
+          <div class="campo"><label for="f-duracion">Duración (meses)</label><input type="number" id="f-duracion" min="1" step="1" data-ruta="regimenDatos.duracionMeses"></div>
+          <div class="campo ancho"><label for="f-objetivo">Objetivo de la investigación o prueba</label><input type="text" id="f-objetivo" data-ruta="regimenDatos.objetivo"></div>
+        </div>
+        <label class="marcar"><input type="checkbox" id="f-noComercial" data-ruta="regimenDatos.noComercial"> El uso es temporal y no comercial.</label>
+      </div>
+    </section>
+
+    <section class="paso" id="paso-rl2" data-paso="RL-2" aria-labelledby="t-rl2">
+      <div class="paso-cabeza"><span class="paso-num">RL-2</span><h2 id="t-rl2">Núcleo de red y datos</h2><span class="paso-estado" data-estado-de="RL-2"></span></div>
+      <p class="ayuda">En LoRaWAN, los concentradores solo retransmiten: el servidor de red procesa todas las tramas. Por eso se declara dónde está y cómo se conectan a él los concentradores.</p>
+      <div class="campos">
+        <div class="campo ancho"><label for="f-nombreRed">Nombre de la red</label><input type="text" id="f-nombreRed" data-ruta="red.nombre"><span class="nota">Aparecerá en el registro público de concentradores; no incluyas datos personales.</span></div>
+        <div class="campo"><label for="f-servidor">Ubicación del servidor de red</label>
+          <select id="f-servidor" data-ruta="red.servidorUbicacion"><option value="propio">Instalación propia en Ecuador</option><option value="nube_ec">Nube en Ecuador</option><option value="nube_ext">Nube en el extranjero</option></select></div>
+        <div class="campo" data-si="nube_ext"><label for="f-pais">País del servidor</label><input type="text" id="f-pais" data-ruta="red.servidorPais"></div>
+        <div class="campo"><label for="f-proveedorServidor">Proveedor del servidor</label><input type="text" id="f-proveedorServidor" data-ruta="red.servidorProveedor"><span class="nota">Por ejemplo, software propio o un servicio en la nube.</span></div>
+        <div class="campo"><label for="f-retorno">Enlace de retorno de los concentradores</label>
+          <select id="f-retorno" data-ruta="red.retorno"><option value="propio_cable">Fibra o cable propio</option><option value="propio_radio">Enlace radioeléctrico propio</option><option value="isp">Proveedor autorizado de Internet</option><option value="movil">Red móvil de un operador</option></select></div>
+        <div class="campo"><label for="f-retornoProveedor">Proveedor del enlace de retorno</label><input type="text" id="f-retornoProveedor" data-ruta="red.retornoProveedor"></div>
+      </div>
+      <label class="marcar"><input type="checkbox" id="f-datos" data-ruta="red.datosPersonales"> La red tratará datos personales (por ejemplo, ubicación de personas o consumo de hogares).</label>
+      <div class="campos" data-si-datos style="margin-top:12px">
+        <div class="campo"><label for="f-dpo">Delegado o contacto de protección de datos</label><input type="email" id="f-dpo" data-ruta="red.dpoCorreo"></div>
+        <div class="campo" data-si="nube_ext"><label for="f-mecanismo">Mecanismo de transferencia internacional</label>
+          <select id="f-mecanismo" data-ruta="red.mecanismo"><option value="">Seleccione</option><option value="encargado">El proveedor actúa como encargado (sin transferencia)</option><option value="clausulas">Cláusulas contractuales modelo</option><option value="can">País de la Comunidad Andina</option><option value="otro">Otro mecanismo previsto en la LOPDP</option></select></div>
+      </div>
+      <label class="marcar" style="margin-top:12px"><input type="checkbox" id="f-critica" data-ruta="red.infraCritica"> La red da servicio a infraestructura crítica o a servicios esenciales (agua, electricidad, salud).</label>
+    </section>
+
+    <section class="paso" id="paso-rl3" data-paso="RL-3" aria-labelledby="t-rl3">
+      <div class="paso-cabeza"><span class="paso-num">RL-3</span><h2 id="t-rl3">Concentradores</h2><span class="paso-estado" data-estado-de="RL-3"></span></div>
+      <p class="ayuda">Cada concentrador es una unidad de registro: identificador, posición fija, equipo homologado, potencia y canales. La ubicación acepta coordenadas decimales, grados, minutos y segundos o un código Plus. El alcance se estima con la flota declarada en RL-4.</p>
+      <label class="marcar" style="margin-bottom:14px"><input type="checkbox" id="f-sitios" data-ruta="declaraciones.sitios"> Declaro bajo mi responsabilidad que los sitios de instalación de los concentradores son propios, arrendados o cedidos en comodato.</label>
+      <div id="lista-gw"></div>
+      <div class="acciones"><button type="button" class="boton secundario" id="agregar-gw">Agregar concentrador</button></div>
+    </section>
+
+    <section class="paso" id="paso-rl4" data-paso="RL-4" aria-labelledby="t-rl4">
+      <div class="paso-cabeza"><span class="paso-num">RL-4</span><h2 id="t-rl4">Flota de dispositivos</h2><span class="paso-estado" data-estado-de="RL-4"></span></div>
+      <p class="ayuda">Los dispositivos finales se declaran por modelo y cantidad estimada, como las estaciones móviles en los sistemas de radio de dos vías: no tienen ubicación fija ni dependen de un concentrador.</p>
+      <div id="lista-dev"></div>
+      <div class="acciones"><button type="button" class="boton secundario" id="agregar-dev">Agregar modelo de dispositivo</button></div>
+      <div class="lecturas" id="carga" style="margin-top:14px"></div>
+    </section>
+
+    <section class="paso" id="paso-rl5" data-paso="RL-5" aria-labelledby="t-rl5">
+      <div class="paso-cabeza"><span class="paso-num">RL-5</span><h2 id="t-rl5">Revisión y presentación</h2><span class="paso-estado" data-estado-de="RL-5"></span></div>
+      <div class="resumen-final" id="resumen-final"></div>
+      <div class="declaracion">
+        <label class="marcar"><input type="checkbox" id="f-veracidad" data-ruta="declaraciones.veracidad"> Declaro que la información de este expediente es verdadera.</label>
+        <span class="nota">Se presume veraz salvo prueba en contrario; la ARCOTEL puede verificarla después de la inscripción, y la falsedad acarrea responsabilidad administrativa, civil o penal (LOOETA, art. 3, num. 3 y 9).</span>
+      </div>
+      <div class="declaracion">
+        <label class="marcar"><input type="checkbox" id="f-publicacion" data-ruta="declaraciones.publicacion"> Autorizo publicar en el registro público de concentradores los datos técnicos de la red.</label>
+        <span class="nota">Nombre de la red, régimen y, por concentrador, ubicación redondeada a unos 100 m, subbandas, PIRE, alcance estimado y tiempo de permanencia. Sin esta autorización, el expediente se presenta igual, pero no aparece en el registro público.</span>
+      </div>
+      <div class="acciones">
+        <button type="button" class="boton" id="presentar">Presentar a la ARCOTEL</button>
+        <button type="button" class="boton secundario" id="descargar">Descargar expediente (JSON)</button>
+        <button type="button" class="boton discreto" id="cargar">Cargar un expediente (JSON)</button>
+        <button type="button" class="boton discreto" id="nuevo">Empezar un expediente nuevo</button>
+        <input type="file" id="archivo" class="oculto" accept=".json,application/json" aria-label="Archivo del expediente">
+      </div>
+      <p class="mensaje-vivo" id="mensaje-vivo" role="status" aria-live="polite"></p>
+      <div class="mi-estado" id="mi-estado" aria-live="polite"></div>
+      <details style="margin-top:10px">
+        <summary>Ver el expediente en formato JSON</summary>
+        <label for="json" class="nota" style="display:block;margin:8px 0 4px">Puedes copiar este contenido.</label>
+        <textarea id="json" readonly></textarea>
+      </details>
+    </section>
+  </div>
+
+  <aside class="estado-col" aria-label="Estado del expediente">
+    <section class="panel">
+      <h2>Validación</h2>
+      <div class="contadores" aria-live="polite"><span class="c-error"><b id="n-error">0</b><span id="l-error">errores</span></span><span class="c-aviso"><b id="n-aviso">0</b><span id="l-aviso">avisos</span></span></div>
+      <ul class="mensajes" id="mensajes"></ul>
+    </section>
+    <section class="panel mapa">
+      <h2>Mapa esquemático</h2>
+      <div id="mapa"></div>
+      <p class="nota" style="margin-top:6px">Puntos llenos: concentradores de este expediente. Puntos huecos: concentradores inscritos. Los círculos muestran el alcance estimado de la flota de cada concentrador: si los de dos redes que usan la misma subbanda se solapan, conviene coordinar. Sin mapa base.</p>
+    </section>
+    <section class="panel">
+      <h2>Registro de concentradores</h2>
+      <p class="nota" id="estado-registro">Conectando con el registro…</p>
+      <p class="nota">Registro público: solo datos técnicos. Los expedientes completos, con los datos del titular, los ve únicamente la ARCOTEL.</p>
+      <ul class="lista-registro" id="lista-registro"></ul>
+    </section>
+    <details class="panel parametros">
+      <summary>Parámetros de la propuesta</summary>
+      <p class="nota" style="margin-top:8px">Valores con los que se valida el expediente. Son ajustables para explorar alternativas regulatorias.</p>
+      <div class="campos">
+        <div class="campo"><label for="p-pireGw">PIRE máx. concentrador (dBm)</label><input type="number" id="p-pireGw" step="0.5" data-ruta="parametros.pireMaxGw"></div>
+        <div class="campo"><label for="p-pireDev">PIRE máx. dispositivo (dBm)</label><input type="number" id="p-pireDev" step="0.5" data-ruta="parametros.pireMaxDev"></div>
+        <div class="campo"><label for="p-radio">Radio de coordinación por defecto (km)</label><input type="number" id="p-radio" step="0.5" min="0.5" data-ruta="parametros.radioCoord"></div>
+        <div class="campo"><label for="p-ocupacion">Umbral de ocupación temporal (%)</label><input type="number" id="p-ocupacion" step="0.5" min="0.5" data-ruta="parametros.umbralOcupacion"></div>
+        <div class="campo"><label for="p-exp">Uso experimental máx. (meses)</label><input type="number" id="p-exp" step="1" min="1" data-ruta="parametros.expMaxMeses"></div>
+        <div class="campo"><label for="p-sbu">SBU de referencia (USD)</label><input type="number" id="p-sbu" step="1" min="1" data-ruta="parametros.sbu"></div>
+      </div>
+      <p class="nota">El radio por defecto se usa cuando no puede estimarse el alcance de la flota. El SBU se toma según la fecha: USD 482 en 2026 y USD 500 desde el 1 de enero de 2027.</p>
+    </details>
+  </aside>
+</main>
+
+<section class="arcotel" id="arcotel" aria-labelledby="t-arcotel" hidden>
+  <h2 id="t-arcotel">Bandeja de la ARCOTEL</h2>
+  <p class="bajada">Vista del regulador. Reúne los expedientes presentados, con los datos del titular, para revisarlos, registrar el dictamen, mantener el inventario de concentradores y calcular el cobro de referencia. Solo la ven la persona propietaria del prototipo y quienes editan la página, que hacen de ARCOTEL; cada titular ve únicamente su propio expediente.</p>
+  <div class="cifras" id="arcotel-cifras"></div>
+  <div class="filtros">
+    <div class="campo"><label for="filtro-estado">Estado</label>
+      <select id="filtro-estado"><option value="">Todos</option><option value="recibido">Recibido</option><option value="revision">En revisión</option><option value="inscrito">Inscrito</option><option value="observado">Observado</option><option value="baja">De baja</option></select></div>
+    <div class="campo"><label for="filtro-regimen">Régimen</label>
+      <select id="filtro-regimen"><option value="">Todos</option><option value="privada">Red privada</option><option value="servicio">Servicio de conectividad IoT</option><option value="comunitaria">Red comunitaria</option><option value="experimental">Uso experimental</option></select></div>
+    <div class="campo"><label for="filtro-texto">Buscar red, titular o RUC</label><input type="text" id="filtro-texto" autocomplete="off"></div>
+    <div class="acciones">
+      <button type="button" class="boton secundario" id="exportar-csv">Exportar inventario (CSV)</button>
+      <button type="button" class="boton discreto" id="importar-recibido">Incorporar un expediente recibido (JSON)</button>
+      <input type="file" id="archivo-recibido" class="oculto" accept=".json,application/json" aria-label="Expediente recibido">
+    </div>
+  </div>
+  <div class="scroll"><table class="tabla" id="arcotel-tabla"></table></div>
+  <p class="mensaje-vivo" id="arcotel-msg" role="status" aria-live="polite"></p>
+  <div class="detalle" id="arcotel-detalle" hidden></div>
+</section>
+
+<footer class="pie">
+  <p>Prototipo académico para una tesis sobre regulación de redes LoRaWAN en Ecuador. No es un trámite oficial de la ARCOTEL. El borrador se guarda en este navegador; el expediente presentado se almacena en la base de datos del aplicativo, visible solo para su titular y para la ARCOTEL, y el registro público de concentradores conserva únicamente datos técnicos (nombre de la red, régimen, ubicación redondeada a unos 100 m, subbandas, PIRE, alcance estimado y tiempo de permanencia).</p>
+</footer>
+
+<script id="logica">
+var LOGICA = (function () {
+  "use strict";
+  var F_MHZ = 915; // frecuencia de cálculo (MHz)
+  var SUBBANDAS = [];
+  for (var k = 0; k < 8; k++) {
+    var lo = 915.2 + 1.6 * k, hi = 916.6 + 1.6 * k;
+    SUBBANDAS.push({ id: k + 1, nombre: "SB" + (k + 1), canalMin: lo, canalMax: hi, desde: lo - 0.0625, hasta: hi + 0.0625 });
+  }
+  var BAJADA = [];
+  for (var n = 0; n < 8; n++) BAJADA.push(923.3 + 0.6 * n);
+  // Tiempo en el aire (s) de una trama de 24 octetos, BW 125 kHz (formulación de Semtech).
+  var TOA24 = { SF7: 0.0617, SF8: 0.1132, SF9: 0.2058, SF10: 0.3707, SF11: 0.8233, SF12: 1.4828 };
+  // Sensibilidad (dBm) con BW 125 kHz y figura de ruido de 6 dB (Sección 2 de la tesis).
+  var SENS = { SF7: -124.5, SF8: -127.0, SF9: -129.5, SF10: -132.0, SF11: -134.5, SF12: -137.0 };
+  var MARGEN = 10; // dB, margen de desvanecimiento del balance de potencias
+  // Puntos con emisiones por subbanda en la campaña de Cuenca (9 puntos, 12-10-2026).
+  var CAMPANA = { 1: 2, 2: 2, 3: 2, 4: 6, 5: 6, 6: 6, 7: 6, 8: 6 };
+  var SBU_TABLA = [
+    { desde: "2026-01-01", valor: 482, norma: "Acuerdo Ministerial MDT-2025-195" },
+    { desde: "2027-01-01", valor: 500, norma: "Decreto Ejecutivo n.º 538" }
+  ];
+  function sbuVigente(fecha) {
+    var f = (fecha || new Date()).toISOString().slice(0, 10);
+    var s = SBU_TABLA[0];
+    SBU_TABLA.forEach(function (x) { if (f >= x.desde) s = x; });
+    return s;
+  }
+  var PARAMETROS = { pireMaxGw: 30, pireMaxDev: 30, radioCoord: 5, umbralOcupacion: 5, expMaxMeses: 12, sbu: sbuVigente().valor };
+  var POTENCIA_MAX_NT = 27; // 500 mW pico, norma técnica UDBL vigente
+  var DEP_MAX = 25;         // mW por cada 3 kHz (condición de eficiencia espectral de la propuesta)
+  var AEROPUERTOS = [
+    { nombre: "aeropuerto Mariscal Lamar (Cuenca)", lat: -2.8894, lon: -78.9844 },
+    { nombre: "aeropuerto Mariscal Sucre (Quito)", lat: -0.1292, lon: -78.3575 },
+    { nombre: "aeropuerto José Joaquín de Olmedo (Guayaquil)", lat: -2.1574, lon: -79.8836 }
+  ];
+  var CIUDADES = {
+    cuenca: [-2.9001, -79.0059], quito: [-0.1807, -78.4678], guayaquil: [-2.171, -79.9224],
+    loja: [-3.9931, -79.2042], ambato: [-1.2491, -78.6168], manta: [-0.9677, -80.7089],
+    machala: [-3.2581, -79.9554], riobamba: [-1.6636, -78.6546], ibarra: [0.3517, -78.1223]
+  };
+  var ALF = "23456789CFGHJMPQRVWX";
+  var RES = [20, 1, 0.05, 0.0025, 0.000125];
+
+  function num(v) {
+    if (v === null || v === undefined) return NaN;
+    if (typeof v === "number") return v;
+    var s = String(v).trim().replace(",", ".");
+    if (s === "") return NaN;
+    return Number(s);
+  }
+  function fmt(v, d) {
+    if (!isFinite(v)) return "—";
+    return v.toFixed(d === undefined ? 1 : d).replace(".", ",").replace("-", "\u2212");
+  }
+  function haversine(a1, o1, a2, o2) {
+    var R = 6371, r = Math.PI / 180;
+    var da = (a2 - a1) * r, dob = (o2 - o1) * r;
+    var h = Math.sin(da / 2) * Math.sin(da / 2) + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin(dob / 2) * Math.sin(dob / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+
+  // ---- Identificación del titular (estructura de la cédula y del RUC) --------------------------
+  // Devuelve true o false según el dígito verificador, o null si la estructura no permite calcularlo.
+  function digitoVerificadorValido(id) {
+    if (!/^\d{10}(\d{3})?$/.test(id)) return null;
+    var d = id.split("").map(Number), tercero = d[2], s, i, r;
+    if (tercero < 6) { // cédula de persona natural (módulo 10)
+      var c10 = [2, 1, 2, 1, 2, 1, 2, 1, 2];
+      for (s = 0, i = 0; i < 9; i++) { var p = d[i] * c10[i]; s += p > 9 ? p - 9 : p; }
+      return (10 - s % 10) % 10 === d[9];
+    }
+    if (id.length !== 13) return null;
+    if (tercero === 9) { // sociedad privada (módulo 11)
+      var c9 = [4, 3, 2, 7, 6, 5, 4, 3, 2];
+      for (s = 0, i = 0; i < 9; i++) s += d[i] * c9[i];
+      r = 11 - s % 11; if (r === 11) r = 0;
+      return r !== 10 && r === d[9];
+    }
+    if (tercero === 6) { // entidad pública (módulo 11)
+      var c6 = [3, 2, 7, 6, 5, 4, 3, 2];
+      for (s = 0, i = 0; i < 8; i++) s += d[i] * c6[i];
+      r = 11 - s % 11; if (r === 11) r = 0;
+      return r !== 10 && r === d[8];
+    }
+    return null;
+  }
+  function normalizarEui(v) { return String(v || "").replace(/[\s:\-]/g, "").toUpperCase(); }
+
+  // ---- Códigos Plus (Open Location Code) ------------------------------------
+  function olcDecodificar(codigo) {
+    var c = codigo.toUpperCase().replace("+", "").replace(/0+$/, "");
+    var lat = -90, lon = -180, rLat = 20, rLon = 20;
+    for (var i = 0; i < Math.min(c.length, 10); i += 2) {
+      var r = RES[i / 2];
+      var a = ALF.indexOf(c.charAt(i)), b = ALF.indexOf(c.charAt(i + 1));
+      if (a < 0 || b < 0) return null;
+      lat += a * r; lon += b * r; rLat = r; rLon = r;
+    }
+    if (c.length > 10) {
+      var gLat = 0.000125, gLon = 0.000125;
+      for (var j = 10; j < c.length; j++) {
+        gLat /= 5; gLon /= 4;
+        var d = ALF.indexOf(c.charAt(j));
+        if (d < 0) return null;
+        lat += Math.floor(d / 4) * gLat; lon += (d % 4) * gLon;
+      }
+      rLat = gLat; rLon = gLon;
+    }
+    return { lat: lat + rLat / 2, lon: lon + rLon / 2 };
+  }
+  function olcCodificar(lat, lon) {
+    lat = Math.min(Math.max(lat, -90), 89.9999999);
+    lon = ((lon + 180) % 360 + 360) % 360 - 180;
+    var aLat = lat + 90, aLon = lon + 180, codigo = "";
+    for (var i = 0; i < 5; i++) {
+      var r = RES[i];
+      var dLat = Math.min(19, Math.max(0, Math.floor(aLat / r + 1e-10)));
+      var dLon = Math.min(19, Math.max(0, Math.floor(aLon / r + 1e-10)));
+      aLat = Math.max(0, aLat - dLat * r); aLon = Math.max(0, aLon - dLon * r);
+      codigo += ALF.charAt(dLat) + ALF.charAt(dLon);
+      if (codigo.length === 8) codigo += "+";
+    }
+    return codigo;
+  }
+  function olcRecuperar(corto, refLat, refLon) {
+    var c = corto.toUpperCase().trim();
+    var sep = c.indexOf("+");
+    if (sep === 8) return olcDecodificar(c);
+    if (sep < 2 || sep % 2 !== 0) return null;
+    var faltan = 8 - sep;
+    var resolucion = Math.pow(20, 2 - faltan / 2);
+    var mitad = resolucion / 2;
+    var prefijo = olcCodificar(refLat, refLon).replace("+", "").slice(0, faltan);
+    var completo = prefijo + c.replace("+", "");
+    var d = olcDecodificar(completo.slice(0, 8) + "+" + completo.slice(8));
+    if (!d) return null;
+    var lat = d.lat, lon = d.lon;
+    if (refLat + mitad < lat && lat - resolucion >= -90) lat -= resolucion;
+    else if (refLat - mitad > lat && lat + resolucion <= 90) lat += resolucion;
+    if (refLon + mitad < lon) lon -= resolucion;
+    else if (refLon - mitad > lon) lon += resolucion;
+    return { lat: lat, lon: lon };
+  }
+
+  // ---- Interpretación de ubicaciones ------------------------------------------
+  function interpretarUbicacion(texto) {
+    if (!texto) return null;
+    var t = String(texto).trim();
+    if (!t) return null;
+    var plus = t.match(/([23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{0,3})/i);
+    if (plus) {
+      var codigo = plus[1].toUpperCase();
+      var p;
+      if (codigo.indexOf("+") === 8) {
+        p = olcDecodificar(codigo);
+        if (p) return { lat: p.lat, lon: p.lon, fuente: "código Plus" };
+      } else {
+        var minus = t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        var ref = CIUDADES.cuenca, ciudad = "Cuenca";
+        for (var nombre in CIUDADES) {
+          if (minus.indexOf(nombre) >= 0) { ref = CIUDADES[nombre]; ciudad = nombre.charAt(0).toUpperCase() + nombre.slice(1); break; }
+        }
+        p = olcRecuperar(codigo, ref[0], ref[1]);
+        if (p) return { lat: p.lat, lon: p.lon, fuente: "código Plus corto, referido a " + ciudad };
+      }
+      return null;
+    }
+    var dms = t.match(/(\d+(?:[.,]\d+)?)\s*[°º]\s*(\d+(?:[.,]\d+)?)?\s*['’′]?\s*(\d+(?:[.,]\d+)?)?\s*(?:["”″]|'')?\s*([NS])[\s,;]+(\d+(?:[.,]\d+)?)\s*[°º]\s*(\d+(?:[.,]\d+)?)?\s*['’′]?\s*(\d+(?:[.,]\d+)?)?\s*(?:["”″]|'')?\s*([EWO])/i);
+    if (dms) {
+      var g = function (a, b, c) { return num(a) + (num(b) || 0) / 60 + (num(c) || 0) / 3600; };
+      var la = g(dms[1], dms[2], dms[3]) * (dms[4].toUpperCase() === "S" ? -1 : 1);
+      var lo2 = g(dms[5], dms[6], dms[7]) * (dms[8].toUpperCase() === "E" ? 1 : -1);
+      if (Math.abs(la) <= 90 && Math.abs(lo2) <= 180) return { lat: la, lon: lo2, fuente: "grados, minutos y segundos" };
+      return null;
+    }
+    var a1, b1, m;
+    if (t.indexOf(";") >= 0) {
+      var partes = t.split(";");
+      if (partes.length === 2) { a1 = num(partes[0]); b1 = num(partes[1]); }
+    } else if ((m = t.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*$/))) {
+      a1 = Number(m[1]); b1 = Number(m[2]);
+    } else if ((m = t.match(/^\s*(-?\d+,\d+)\s+(-?\d+,\d+)\s*$/))) {
+      a1 = num(m[1]); b1 = num(m[2]);
+    }
+    if (isFinite(a1) && isFinite(b1) && Math.abs(a1) <= 90 && Math.abs(b1) <= 180) return { lat: a1, lon: b1, fuente: "coordenadas decimales" };
+    return null;
+  }
+  function enEcuador(lat, lon) {
+    var continente = lat >= -5.1 && lat <= 1.7 && lon >= -81.2 && lon <= -75.1;
+    var galapagos = lat >= -1.6 && lat <= 1.8 && lon >= -92.1 && lon <= -89.1;
+    return continente || galapagos;
+  }
+
+  // ---- Cálculos técnicos -------------------------------------------------------------
+  function perdidas(gw) { var l = num(gw.perdidas); return isFinite(l) ? l : 0; }
+  function pire(gw) { return num(gw.potencia) + num(gw.ganancia) - perdidas(gw); }
+  // Densidad espectral de PIRE (mW por cada 3 kHz) en un canal del ancho indicado (kHz).
+  function densidadEspectral(pireDbm, anchoKHz) { return Math.pow(10, pireDbm / 10) * 3 / (anchoKHz || 125); }
+  function rni(pireDbm) {
+    var w = Math.pow(10, (pireDbm - 30) / 10);
+    var f = F_MHZ; // MHz, peor caso de la banda
+    return { publico: Math.sqrt(w / (4 * Math.PI * (f / 200))), ocupacional: Math.sqrt(w / (4 * Math.PI * (f / 40))) };
+  }
+  // Okumura–Hata, ciudad de tamaño medio, dispositivo a 1,5 m. La altura del concentrador se
+  // acota al intervalo de validez del modelo (30–200 m); por debajo de 30 m el alcance resulta
+  // una cota superior.
+  function alcanceKm(pireDev, sf, alturaGw, gananciaGw, perdidasGw) {
+    var S = SENS[sf];
+    if (!isFinite(pireDev) || S === undefined) return NaN;
+    var hb = Math.min(200, Math.max(30, isFinite(alturaGw) ? alturaGw : 30)), hm = 1.5;
+    var lf = Math.log10(F_MHZ);
+    var a = (1.1 * lf - 0.7) * hm - (1.56 * lf - 0.8);
+    var A = 69.55 + 26.16 * lf - 13.82 * Math.log10(hb) - a;
+    var B = 44.9 - 6.55 * Math.log10(hb);
+    var lmax = pireDev + (isFinite(gananciaGw) ? gananciaGw : 0) - (isFinite(perdidasGw) ? perdidasGw : 0) - S - MARGEN;
+    return Math.pow(10, (lmax - A) / B);
+  }
+  // Alcance de la flota declarada hacia un concentrador: el mayor de los modelos de RL-4.
+  function alcanceFlota(est, g) {
+    var mejor = NaN;
+    (est.dispositivos || []).forEach(function (d) {
+      if (d.plan === "US915") return;
+      var r = alcanceKm(num(d.pire), d.sf, num(g.altura), num(g.ganancia), perdidas(g));
+      if (isFinite(r) && !(r <= mejor)) mejor = r;
+    });
+    return mejor;
+  }
+  function radioCoordinacion(est, g) {
+    var r = alcanceFlota(est, g);
+    var P = est.parametros || PARAMETROS;
+    return isFinite(r) ? 2 * r : num(P.radioCoord);
+  }
+  function canalesAS923(texto) {
+    return String(texto || "").split(/[;\s]+/).map(function (s) { return num(s); }).filter(function (v) { return isFinite(v); });
+  }
+  // Canales de bajada del concentrador: en AU915-928, 8 canales de 500 kHz (923,3 + 0,6n MHz);
+  // en AS923, los mismos canales declarados para la subida.
+  function bajadaGw(g) {
+    if (g.plan === "AU915") return { ancho: 500, canales: 8 };
+    return { ancho: num(g.bw) || 125, canales: canalesAS923(g.canales).length };
+  }
+  function canalesSubbanda(k) {
+    var c = [];
+    for (var i = 0; i < 8; i++) c.push(915.2 + 1.6 * (k - 1) + 0.2 * i);
+    return c;
+  }
+  function subbandasDeclaradas(est) {
+    var s = {};
+    (est.concentradores || []).forEach(function (g) {
+      if (g.plan === "AU915") (g.subbandas || []).forEach(function (x) { s[x] = true; });
+    });
+    return Object.keys(s).map(Number).sort(function (a, b) { return a - b; });
+  }
+  function canalesDeSubida(est) {
+    var s = {};
+    (est.concentradores || []).forEach(function (g) {
+      if (g.plan === "AU915") (g.subbandas || []).forEach(function (k) { canalesSubbanda(k).forEach(function (f) { s[f.toFixed(3)] = true; }); });
+      else if (g.plan === "AS923") canalesAS923(g.canales).forEach(function (f) { s[f.toFixed(3)] = true; });
+    });
+    return Object.keys(s).length;
+  }
+  function cargaCanal(est) {
+    var canales = canalesDeSubida(est);
+    var tramasPorSegundo = 0, ocupacion = 0;
+    (est.dispositivos || []).forEach(function (d) {
+      var c = num(d.cantidad), mh = num(d.mensajesHora), toa = TOA24[d.sf];
+      if (isFinite(c) && isFinite(mh) && c > 0 && mh > 0 && toa) { tramasPorSegundo += c * mh / 3600; ocupacion += c * mh / 3600 * toa; }
+    });
+    if (!canales) return { canales: 0, G: NaN, ocupacion: NaN, pCol: NaN, tramasPorSegundo: tramasPorSegundo };
+    var G = ocupacion / canales;
+    return { canales: canales, G: G, ocupacion: 1 - Math.exp(-G), pCol: 1 - Math.exp(-2 * G), tramasPorSegundo: tramasPorSegundo };
+  }
+
+  // ---- Validación -----------------------------------------------------------------
+  function validar(est, registro) {
+    var M = [];
+    var P = est.parametros || PARAMETROS;
+    function msg(nivel, paso, ancla, texto, norma) { M.push({ nivel: nivel, paso: paso, ancla: ancla, texto: texto, norma: norma || "" }); }
+    var t = est.titular || {};
+    var id = String(t.identificacion || "").replace(/\s/g, "");
+    var normaId = "Estructura de la cédula (Registro Civil) y del RUC (SRI)";
+    if (!id) msg("error", "RL-1", "f-identificacion", "Ingresa la cédula o el RUC del titular.");
+    else if (t.tipoPersona === "natural" && !/^\d{10}$/.test(id) && !/^\d{13}$/.test(id)) msg("error", "RL-1", "f-identificacion", "La cédula debe tener 10 dígitos (o 13 si es un RUC).");
+    else if (t.tipoPersona !== "natural" && !/^\d{13}$/.test(id)) msg("error", "RL-1", "f-identificacion", "El RUC debe tener 13 dígitos.");
+    else {
+      var prov = Number(id.slice(0, 2)), tercero = Number(id.charAt(2));
+      if (!((prov >= 1 && prov <= 24) || prov === 30)) msg("aviso", "RL-1", "f-identificacion", "Los dos primeros dígitos no corresponden a un código de provincia; revisa el número.", normaId);
+      // Se informa solo la primera incoherencia de estructura, para no repetir avisos sobre el mismo número.
+      if (t.tipoPersona === "natural" && tercero > 5) msg("aviso", "RL-1", "f-identificacion", "En la cédula de una persona natural el tercer dígito va de 0 a 5; revisa el tipo de titular o el número.", normaId);
+      else if (t.tipoPersona === "publica" && tercero !== 6) msg("aviso", "RL-1", "f-identificacion", "El RUC de una entidad pública tiene 6 como tercer dígito; revisa el tipo de titular o el número.", normaId);
+      else if ((t.tipoPersona === "juridica" || t.tipoPersona === "eps") && tercero !== 9) msg("aviso", "RL-1", "f-identificacion", "El RUC de una sociedad privada tiene 9 como tercer dígito; revisa el tipo de titular o el número.", normaId);
+      else if (id.length === 13 && tercero === 6 && !/0001$/.test(id)) msg("aviso", "RL-1", "f-identificacion", "El RUC de una entidad pública termina en 0001; revisa el número.", normaId);
+      else if (id.length === 13 && tercero !== 6 && !/001$/.test(id)) msg("aviso", "RL-1", "f-identificacion", "El RUC termina en 001; revisa el número.", normaId);
+      else if (digitoVerificadorValido(id) === false) msg("aviso", "RL-1", "f-identificacion", "El dígito verificador no coincide con el resto del número; revisa la cédula o el RUC.", normaId);
+    }
+    if (!String(t.nombre || "").trim()) msg("error", "RL-1", "f-nombre", "Ingresa el nombre o la razón social del titular.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(t.correo || ""))) msg("error", "RL-1", "f-correo", "Ingresa un correo de contacto válido.");
+    var rd = est.regimenDatos || {};
+    if (est.regimen === "privada" && !rd.usoPropio) msg("error", "RL-1", "f-usoPropio", "Una red privada no puede prestar servicios a terceros. Confirma el uso propio o elige el servicio de conectividad IoT.", "LOT, art. 13");
+    if (est.regimen === "servicio") {
+      if (rd.yaPrestador) msg("info", "RL-1", "f-yaPrestador", "Los prestadores de los servicios portador y de acceso a Internet pueden ofrecer conectividad IoT sin un título adicional.", "Res. 05-05-ARCOTEL-2023");
+      else if (!String(rd.tituloServicio || "").trim()) msg("error", "RL-1", "f-tituloServicio", "Indica el título de registro de servicios o «en trámite».", "Res. 05-05-ARCOTEL-2023");
+      if (!String(rd.isp || "").trim()) msg("aviso", "RL-1", "f-isp", "El servicio de conectividad IoT sale a Internet mediante un proveedor autorizado; indica cuál.", "Res. 05-05-ARCOTEL-2023");
+    }
+    if (est.regimen === "comunitaria") {
+      if (!rd.sinLucro) msg("error", "RL-1", "f-sinLucro", "Las redes comunitarias deben operar sin fines de lucro.", "LOT, art. 13.1");
+      if (!rd.sinUsoComercial) msg("error", "RL-1", "f-sinUsoComercial", "La norma de redes comunitarias prohíbe su uso comercial; confírmalo.", "Norma técnica de redes comunitarias (2026)");
+      if (!String(rd.comunidad || "").trim()) msg("aviso", "RL-1", "f-comunidad", "Indica la comunidad que atiende la red.", "LOT, art. 13.1");
+      if (rd.zona === "urbana") msg("aviso", "RL-1", "f-zona", "La norma de redes comunitarias prioriza parroquias rurales, urbano-marginales y fronterizas; en zonas urbanas su admisión puede discutirse.", "Norma técnica de redes comunitarias (2026)");
+    }
+    if (est.regimen === "experimental") {
+      var dur = num(rd.duracionMeses);
+      if (!String(rd.institucion || "").trim()) msg("error", "RL-1", "f-institucion", "Indica la institución responsable del uso experimental.");
+      if (!isFinite(dur) || dur < 1) msg("error", "RL-1", "f-duracion", "Indica la duración del uso experimental en meses.");
+      else if (dur > num(P.expMaxMeses)) msg("error", "RL-1", "f-duracion", "La duración supera el máximo de " + fmt(num(P.expMaxMeses), 0) + " meses previsto para el uso experimental.", "Propuesta");
+      if (!rd.noComercial) msg("error", "RL-1", "f-noComercial", "El espectro experimental es temporal y no comercial; confírmalo.", "Reglamento General a la LOT, art. 40");
+    }
+
+    var r = est.red || {};
+    if (!String(r.nombre || "").trim()) msg("aviso", "RL-2", "f-nombreRed", "Ponle un nombre a la red para identificarla en el registro público.");
+    if (r.servidorUbicacion === "nube_ext" && !String(r.servidorPais || "").trim()) msg("aviso", "RL-2", "f-pais", "Indica el país donde opera el servidor de red.");
+    var conectaPublica = r.servidorUbicacion !== "propio" || r.retorno === "isp" || r.retorno === "movil";
+    if (est.regimen === "privada" && conectaPublica) msg("info", "RL-2", "f-retorno", "Con el marco vigente, la norma técnica impide conectar redes privadas en UDBL a redes públicas; la propuesta lo admite mediante un proveedor autorizado.", "Norma técnica UDBL, art. 17");
+    if (r.retorno === "propio_radio") msg("aviso", "RL-2", "f-retorno", "Un enlace radioeléctrico propio requiere su propio título y sus formularios técnicos.", "Formularios de enlaces radioeléctricos");
+    if ((r.retorno === "isp" || r.retorno === "movil") && !String(r.retornoProveedor || "").trim()) msg("aviso", "RL-2", "f-retornoProveedor", "Indica el proveedor del enlace de retorno.");
+    if (r.datosPersonales) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(r.dpoCorreo || ""))) msg("aviso", "RL-2", "f-dpo", "Indica un contacto de protección de datos personales.", "LOPDP");
+      if (r.servidorUbicacion === "nube_ext" && !r.mecanismo) msg("aviso", "RL-2", "f-mecanismo", "Los datos personales que salen del país requieren un mecanismo válido de transferencia o un contrato de encargo.", "LOPDP y norma de transferencias de la SPDP (2026)");
+    }
+    if (est.regimen === "comunitaria" && !conectaPublica) msg("aviso", "RL-2", "f-retorno", "La norma de redes comunitarias exige la interconexión con redes públicas; declara cómo se conectará la red.", "Norma técnica de redes comunitarias (2026)");
+    if (r.infraCritica) msg("info", "RL-2", "f-critica", "Si el servicio forma parte de la infraestructura crítica digital, aplican obligaciones de gestión de seguridad e incidentes.", "Ley Orgánica para el Fortalecimiento de la Ciberseguridad (2026)");
+
+    var gws = est.concentradores || [];
+    if (!gws.length) msg("error", "RL-3", "agregar-gw", "Declara al menos un concentrador.");
+    if (!(est.declaraciones && est.declaraciones.sitios)) msg(est.regimen === "privada" ? "error" : "aviso", "RL-3", "f-sitios", "Falta la declaración de responsabilidad sobre los sitios de instalación.", "Requisitos del trámite de red privada");
+    if (gws.length) msg("info", "RL-3", "gw-" + gws[0].uid + "-dwell", "La propuesta no impone un límite general de permanencia: la ARCOTEL lo activaría por zona cuando la ocupación temporal de algún canal supere el " + fmt(num(P.umbralOcupacion), 0) + " % en la hora cargada. Elige 400 ms solo si tu zona tiene el límite activo o si lo aplicas por decisión propia.", "Disciplina temporal (propuesta)");
+    var euis = {};
+    gws.forEach(function (g, i) {
+      var et = "Concentrador " + (i + 1) + ": ";
+      var a = function (c) { return "gw-" + g.uid + "-" + c; };
+      var eui = normalizarEui(g.eui);
+      if (!eui) msg("error", "RL-3", a("eui"), et + "indica el identificador EUI del concentrador (16 dígitos hexadecimales).", "Identificador EUI-64 (LoRaWAN)");
+      else if (!/^[0-9A-F]{16}$/.test(eui)) msg("error", "RL-3", a("eui"), et + "el EUI debe tener 16 dígitos hexadecimales.", "Identificador EUI-64 (LoRaWAN)");
+      else if (euis[eui]) msg("error", "RL-3", a("eui"), et + "el EUI se repite en el concentrador " + euis[eui] + ".", "Identificador EUI-64 (LoRaWAN)");
+      else euis[eui] = i + 1;
+      var u = interpretarUbicacion(g.ubicacion);
+      if (!u) msg("error", "RL-3", a("ubicacion"), et + "la ubicación no se reconoce. Usa «-2,8974; -79,0049», grados, minutos y segundos, o un código Plus.");
+      else if (!enEcuador(u.lat, u.lon)) msg("error", "RL-3", a("ubicacion"), et + "la ubicación está fuera del territorio ecuatoriano.");
+      var alt = num(g.altura);
+      if (!isFinite(alt) || alt <= 0) msg("error", "RL-3", a("altura"), et + "indica la altura de la antena sobre el suelo.");
+      if (!String(g.marca || "").trim() || !String(g.modelo || "").trim()) msg("error", "RL-3", a("marca"), et + "indica la marca y el modelo del equipo.");
+      if (!String(g.homologacion || "").trim()) msg("error", "RL-3", a("homologacion"), et + "indica el número del certificado de homologación del modelo.", "Norma técnica UDBL, art. 13");
+      var pot = num(g.potencia), gan = num(g.ganancia), per = num(g.perdidas);
+      if (isFinite(per) && per < 0) msg("error", "RL-3", a("perdidas"), et + "las pérdidas de cable no pueden ser negativas.");
+      if (isFinite(gan) && gan > 20) msg("aviso", "RL-3", a("ganancia"), et + "una ganancia de " + fmt(gan) + " dBi es inusual para un concentrador; verifica el dato.");
+      if (!isFinite(pot) || !isFinite(gan)) msg("error", "RL-3", a("potencia"), et + "indica la potencia conducida y la ganancia de la antena.");
+      else {
+        if (pot > POTENCIA_MAX_NT) msg("error", "RL-3", a("potencia"), et + "la potencia conducida de " + fmt(pot) + " dBm supera los 500 mW (27 dBm) de la norma técnica vigente.", "Norma técnica UDBL, Anexo 2");
+        var e = pire(g);
+        if (e > num(P.pireMaxGw)) msg("error", "RL-3", a("potencia"), et + "la PIRE de " + fmt(e) + " dBm supera el límite de " + fmt(num(P.pireMaxGw)) + " dBm; reduce la potencia en " + fmt(e - num(P.pireMaxGw)) + " dB.", "Propuesta");
+        var baj = bajadaGw(g), depGw = densidadEspectral(e, baj.ancho);
+        if (g.plan !== "US915" && depGw > DEP_MAX && baj.canales < 20) msg("error", "RL-3", a("potencia"), et + "la densidad espectral de bajada (" + fmt(depGw) + " mW por 3 kHz, en canales de " + fmt(baj.ancho, 0) + " kHz) supera los " + fmt(DEP_MAX, 0) + " mW y el concentrador usa menos de 20 canales.", "Propuesta: eficiencia espectral");
+      }
+      if (g.plan === "US915") msg("error", "RL-3", a("plan"), et + "el plan US902-928 sube entre 902,3 y 914,9 MHz, fuera de la banda UDBL y dentro del segmento IMT.", "PNF 2026, EQA.40 y EQA.70");
+      else if (g.plan === "AS923") {
+        var canales = canalesAS923(g.canales), bw = num(g.bw) || 125;
+        if (!canales.length) msg("error", "RL-3", a("canales"), et + "indica las frecuencias de los canales de subida configurados (MHz), separadas por punto y coma.", "Propuesta: banda de operación");
+        canales.forEach(function (f) {
+          var bajo = f - bw / 2000, alto = f + bw / 2000;
+          if (bajo < 915 || alto > 928) msg("error", "RL-3", a("canales"), et + "el canal de " + fmt(f, 3) + " MHz ocupa de " + fmt(bajo, 4) + " a " + fmt(alto, 4) + " MHz y sale de la banda de 915–928 MHz.", "Propuesta: banda de operación; PNF 2026, EQA.45");
+        });
+        var orden = canales.slice().sort(function (x, y) { return x - y; });
+        for (var c = 1; c < orden.length; c++) {
+          if ((orden[c] - orden[c - 1]) * 1000 < bw) { msg("aviso", "RL-3", a("canales"), et + "los canales de " + fmt(orden[c - 1], 3) + " y " + fmt(orden[c], 3) + " MHz están separados menos que su ancho de banda.", "Norma técnica UDBL, Anexo 2, numeral 2.1.1"); break; }
+        }
+      }
+      else if (!(g.subbandas || []).length) msg("error", "RL-3", a("subbandas"), et + "selecciona al menos una subbanda de subida.");
+      if (g.plan === "AU915" && (g.subbandas || []).indexOf(1) >= 0) {
+        if (g.imt70 === "si") msg("error", "RL-3", a("imt70"), et + "a menos de 1 km de una estación base IMT de servicios públicos (910–915 MHz) no puede usarse la subbanda SB1.", "Propuesta: borde de 915 MHz; PNF 2026, EQA.70");
+        else if (g.imt70 !== "no") msg("aviso", "RL-3", a("imt70"), et + "usa SB1, junto al borde de 915 MHz. Confirma si hay una estación base IMT de servicios públicos (910–915 MHz) a menos de 1 km: en ese caso, la propuesta excluye SB1.", "Propuesta: borde de 915 MHz; PNF 2026, EQA.70");
+      }
+      if (g.dwell !== "1" && g.dwell !== "0") msg("error", "RL-3", a("dwell"), et + "indica el tiempo de permanencia configurado.", "Disciplina temporal (propuesta)");
+      if (u) {
+        AEROPUERTOS.forEach(function (ap) {
+          var d = haversine(u.lat, u.lon, ap.lat, ap.lon);
+          if (d <= 1) msg("aviso", "RL-3", a("ubicacion"), et + "está a " + fmt(d) + " km del " + ap.nombre + ". A menos de 500 m de un sistema de navegación aérea se requiere el certificado de la DGAC.", "Requisitos de la ARCOTEL");
+        });
+        var Rpropio = alcanceFlota(est, g);
+        if (!isFinite(Rpropio)) Rpropio = num(P.radioCoord) / 2;
+        // Un aviso por red inscrita: el concentrador más cercano cuyas coberturas se solapan y que comparte subbandas.
+        (registro || []).forEach(function (entrada) {
+          if (g.plan !== "AU915") return;
+          var cerca = null, sbs = {};
+          (entrada.concentradores || []).forEach(function (o) {
+            if (!isFinite(o.lat) || !isFinite(o.lon)) return;
+            var d = haversine(u.lat, u.lon, o.lat, o.lon);
+            var Rotro = isFinite(num(o.alcance)) ? num(o.alcance) : num(P.radioCoord) / 2;
+            var comunes = (g.subbandas || []).filter(function (x) { return (o.subbandas || []).indexOf(x) >= 0; });
+            if (comunes.length && d < Rpropio + Rotro) {
+              comunes.forEach(function (x) { sbs[x] = true; });
+              if (!cerca || d < cerca.d) cerca = { d: d, R: Rotro };
+            }
+          });
+          if (cerca) {
+            var lista = Object.keys(sbs).map(Number).sort(function (x, y) { return x - y; }).map(function (x) { return "SB" + x; }).join(", ");
+            msg("aviso", "RL-3", a("subbandas"), et + "comparte " + lista + " con «" + (entrada.red || "una red inscrita") + "», cuyo concentrador más cercano está a " + fmt(cerca.d) + " km; los alcances estimados (" + fmt(Rpropio) + " y " + fmt(cerca.R) + " km) se solapan. Se recomienda coordinar subbandas.", "Coordinación entre concentradores (propuesta)");
+          }
+        });
+      }
+      gws.forEach(function (h, j) {
+        if (j <= i) return;
+        var u2 = interpretarUbicacion(h.ubicacion);
+        if (u && u2 && haversine(u.lat, u.lon, u2.lat, u2.lon) < 0.01) msg("aviso", "RL-3", a("ubicacion"), et + "tiene la misma ubicación que el concentrador " + (j + 1) + ".");
+      });
+    });
+
+    var devs = est.dispositivos || [];
+    if (!devs.length) msg("error", "RL-4", "agregar-dev", "Declara al menos un modelo de dispositivo.");
+    var limita400 = gws.some(function (g) { return g.dwell === "1"; });
+    var planesGw = {};
+    gws.forEach(function (g) { planesGw[g.plan] = true; });
+    devs.forEach(function (d, i) {
+      var et = "Dispositivo " + (i + 1) + ": ";
+      var a = function (c) { return "dev-" + d.uid + "-" + c; };
+      if (!String(d.marca || "").trim() || !String(d.modelo || "").trim()) msg("error", "RL-4", a("marca"), et + "indica la marca y el modelo.");
+      if (!String(d.certificado || "").trim()) msg("error", "RL-4", a("certificado"), et + "indica el número del certificado de homologación o de la constancia de que no la requiere.", "Reglamento de homologación");
+      if (d.plan === "US915") msg("error", "RL-4", a("plan"), et + "el plan US902-928 transmite fuera de la banda UDBL; reconfigura el equipo con AU915-928.", "PNF 2026, EQA.40 y EQA.70");
+      else if (gws.length && !planesGw[d.plan]) msg("aviso", "RL-4", a("plan"), et + "el plan " + (d.plan === "AU915" ? "AU915-928" : "AS923") + " no coincide con el de ningún concentrador declarado.");
+      var pd = num(d.pire);
+      if (!isFinite(pd)) msg("error", "RL-4", a("pire"), et + "indica la PIRE máxima del modelo.");
+      else {
+        if (pd > num(P.pireMaxDev)) msg("error", "RL-4", a("pire"), et + "la PIRE de " + fmt(pd) + " dBm supera el límite de " + fmt(num(P.pireMaxDev)) + " dBm.", "Propuesta");
+        var depDev = densidadEspectral(pd, 125);
+        if (d.plan !== "US915" && depDev > DEP_MAX && canalesDeSubida(est) < 20) msg("error", "RL-4", a("pire"), et + "la densidad espectral de " + fmt(depDev) + " mW por 3 kHz supera los " + fmt(DEP_MAX, 0) + " mW y la red declara menos de 20 canales de subida; reduce la PIRE o declara más subbandas.", "Propuesta: eficiencia espectral");
+      }
+      var c = num(d.cantidad);
+      if (!isFinite(c) || c < 1) msg("error", "RL-4", a("cantidad"), et + "indica la cantidad estimada de unidades.");
+      var mh = num(d.mensajesHora);
+      if (!isFinite(mh) || mh <= 0) msg("error", "RL-4", a("mensajesHora"), et + "indica cuántos mensajes por hora envía cada dispositivo.");
+      if (limita400 && (d.sf === "SF11" || d.sf === "SF12")) msg("error", "RL-4", a("sf"), et + "con tiempo de permanencia de 400 ms no se pueden usar SF11 ni SF12.", "RP002, AU915-928");
+    });
+    var carga = cargaCanal(est);
+    if (isFinite(carga.ocupacion) && carga.ocupacion * 100 > num(P.umbralOcupacion)) msg("aviso", "RL-4", "carga", "La ocupación temporal estimada por canal (" + fmt(carga.ocupacion * 100) + " %) supera el " + fmt(num(P.umbralOcupacion), 0) + " % con el que la propuesta activaría el límite de 400 ms en la zona (probabilidad de colisión estimada: " + fmt(carga.pCol * 100) + " %). Reduce la tasa de mensajes, usa SF más bajos o declara más subbandas.", "Disciplina temporal (propuesta)");
+
+    if (!(est.declaraciones && est.declaraciones.veracidad)) msg("error", "RL-5", "f-veracidad", "Falta la declaración de veracidad de la información.", "LOOETA, art. 3, num. 3 y 9");
+    return M;
+  }
+
+  function tituloHabilitante(est) {
+    var publico = est.titular && est.titular.tipoPersona === "publica";
+    var rd = est.regimenDatos || {};
+    if (est.regimen === "privada") return (publico ? "Autorización" : "Registro") + " de operación de red privada y registro de uso de espectro para UDBL";
+    if (est.regimen === "servicio") return rd.yaPrestador ? "Sin título adicional, como prestador del servicio portador o de acceso a Internet" : (publico ? "Autorización" : "Registro") + " de servicios para la conectividad de internet de los objetos";
+    if (est.regimen === "comunitaria") return "Inscripción de red comunitaria";
+    return "Autorización temporal de uso de frecuencias";
+  }
+  function pagosReferencia(est) {
+    var P = est.parametros || PARAMETROS;
+    var sbu = num(P.sbu);
+    if (est.regimen !== "privada" && est.regimen !== "servicio") return { aplica: false, texto: "Según el régimen; no se estiman pagos" };
+    var n = (est.concentradores || []).length;
+    var mensual = 0.016 * n;
+    var usd = isFinite(sbu) ? " (USD " + fmt(sbu, 2) + ")" : "";
+    var texto = "Pago único de 1 SBU" + usd + " por el uso de espectro para UDBL (Res. 06-08-ARCOTEL-2022, art. 8) y 0,016 SBU al mes por cada estación base, es decir, por cada concentrador (arts. 3 y 24): " + fmt(mensual, 3) + " SBU al mes" + (isFinite(sbu) ? ", unos USD " + fmt(mensual * sbu, 2) + " con un SBU de USD " + fmt(sbu, 0) : "");
+    return { aplica: true, texto: texto, pagoUnico_SBU: 1, tarifaMensual_SBU: +mensual.toFixed(3), sbu_USD: isFinite(sbu) ? sbu : null, pagoUnico_USD: isFinite(sbu) ? +sbu.toFixed(2) : null, tarifaMensual_USD: isFinite(sbu) ? +(mensual * sbu).toFixed(2) : null };
+  }
+
+  function resumenPorPaso(M) {
+    var r = {};
+    ["RL-1", "RL-2", "RL-3", "RL-4", "RL-5"].forEach(function (p) { r[p] = { error: 0, aviso: 0 }; });
+    M.forEach(function (m) { if (r[m.paso] && (m.nivel === "error" || m.nivel === "aviso")) r[m.paso][m.nivel]++; });
+    return r;
+  }
+
+  function redondear(v, d) { return isFinite(v) ? +v.toFixed(d) : null; }
+  function expediente(est, M) {
+    var carga = cargaCanal(est);
+    var pagos = pagosReferencia(est);
+    return {
+      formato: "Expediente de red LPWAN, versión de prueba 0.2",
+      generado: new Date().toISOString(),
+      parametrosDeValidacion: est.parametros,
+      titular: est.titular,
+      regimen: { tipo: est.regimen, tituloHabilitante: tituloHabilitante(est), datos: est.regimenDatos },
+      pagosDeReferencia: pagos,
+      nucleoDeRed: est.red,
+      concentradores: (est.concentradores || []).map(function (g, i) {
+        var u = interpretarUbicacion(g.ubicacion);
+        var e = pire(g);
+        var dist = isFinite(e) ? rni(e) : null;
+        var R = alcanceFlota(est, g);
+        return {
+          numero: i + 1, eui: normalizarEui(g.eui), sitio: g.sitio,
+          ubicacion: u ? { latitud: +u.lat.toFixed(6), longitud: +u.lon.toFixed(6), origen: u.fuente, texto: String(g.ubicacion || "") } : null,
+          alturaAntena_m: num(g.altura), equipo: { marca: g.marca, modelo: g.modelo, certificadoHomologacion: g.homologacion },
+          potenciaConducida_dBm: num(g.potencia), gananciaAntena_dBi: num(g.ganancia), perdidas_dB: perdidas(g),
+          pire_dBm: redondear(e, 1),
+          densidadEspectralBajada_mW_3kHz: isFinite(e) ? redondear(densidadEspectral(e, bajadaGw(g).ancho), 2) : null,
+          anchoCanalBajada_kHz: bajadaGw(g).ancho,
+          planDeCanales: g.plan,
+          subbandasDeSubida: g.plan === "AU915" ? (g.subbandas || []).map(function (x) { return "SB" + x; }) : [],
+          canalesAS923_MHz: g.plan === "AS923" ? canalesAS923(g.canales) : [],
+          anchoBandaAS923_kHz: g.plan === "AS923" ? (num(g.bw) || 125) : null,
+          tiempoDePermanencia400ms: g.dwell === "1",
+          estacionIMT70Cercana: g.imt70 || "nose",
+          alcanceEstimado_km: redondear(R, 2),
+          radioDeCoordinacion_km: redondear(radioCoordinacion(est, g), 2),
+          distanciaSeguridadRNI_m: dist ? { publicoGeneral: +dist.publico.toFixed(3), ocupacional: +dist.ocupacional.toFixed(3), criterio: "Niveles de referencia de la Res. 01-01-CONATEL-2005 (UIT-T K.52) a 915 MHz" } : null
+        };
+      }),
+      flotaDeDispositivos: (est.dispositivos || []).map(function (d, i) {
+        return { numero: i + 1, marca: d.marca, modelo: d.modelo, certificado: d.certificado, planDeCanales: d.plan, pireMaxima_dBm: num(d.pire), clase: d.clase, cantidadEstimada: num(d.cantidad), mensajesPorHora: num(d.mensajesHora), factorDeEnsanchamientoTipico: d.sf };
+      }),
+      cargaEstimada: { canalesDeSubida: carga.canales, traficoOfrecidoPorCanal: redondear(carga.G, 5), ocupacionTemporalPorCanal: redondear(carga.ocupacion, 4), probabilidadDeColision: redondear(carga.pCol, 4) },
+      declaraciones: est.declaraciones,
+      validacion: {
+        errores: M.filter(function (m) { return m.nivel === "error"; }).length,
+        avisos: M.filter(function (m) { return m.nivel === "aviso"; }).length,
+        mensajes: M.map(function (m) { return { nivel: m.nivel, paso: m.paso, texto: m.texto, referencia: m.norma }; })
+      }
+    };
+  }
+
+  // Entrada pública del registro: solo datos técnicos, con la ubicación redondeada a unos 100 m.
+  function entradaRegistro(est, creado) {
+    var ahora = new Date().toISOString();
+    return {
+      red: String((est.red && est.red.nombre) || "").trim().slice(0, 120) || "Red sin nombre",
+      regimen: est.regimen,
+      creado: creado || ahora,
+      actualizado: ahora,
+      ejemplo: false,
+      concentradores: (est.concentradores || []).map(function (g) {
+        var u = interpretarUbicacion(g.ubicacion);
+        var e = pire(g);
+        return { lat: u ? +u.lat.toFixed(3) : null, lon: u ? +u.lon.toFixed(3) : null, subbandas: g.plan === "AU915" ? (g.subbandas || []).slice() : [], pire: redondear(e, 1), alcance: redondear(alcanceFlota(est, g), 1), permanencia400: g.dwell === "1" };
+      })
+    };
+  }
+
+  return {
+    SUBBANDAS: SUBBANDAS, BAJADA: BAJADA, TOA24: TOA24, SENS: SENS, CAMPANA: CAMPANA, PARAMETROS: PARAMETROS, AEROPUERTOS: AEROPUERTOS, DEP_MAX: DEP_MAX, SBU_TABLA: SBU_TABLA,
+    num: num, fmt: fmt, haversine: haversine, olcDecodificar: olcDecodificar, olcCodificar: olcCodificar, olcRecuperar: olcRecuperar,
+    interpretarUbicacion: interpretarUbicacion, enEcuador: enEcuador, pire: pire, densidadEspectral: densidadEspectral, rni: rni,
+    alcanceKm: alcanceKm, alcanceFlota: alcanceFlota, bajadaGw: bajadaGw, radioCoordinacion: radioCoordinacion, canalesAS923: canalesAS923,
+    subbandasDeclaradas: subbandasDeclaradas, cargaCanal: cargaCanal, validar: validar, resumenPorPaso: resumenPorPaso,
+    expediente: expediente, entradaRegistro: entradaRegistro, tituloHabilitante: tituloHabilitante, pagosReferencia: pagosReferencia,
+    digitoVerificadorValido: digitoVerificadorValido, normalizarEui: normalizarEui, sbuVigente: sbuVigente
+  };
+})();
+if (typeof module !== "undefined" && module.exports) module.exports = LOGICA;
+</script>
+
+<script id="app">
+(function () {
+  "use strict";
+  var L = LOGICA;
+  // Copia íntegra de la página, tomada antes de que este guion la modifique. Es la versión
+  // descargable del aplicativo cuando no puede leerse el archivo publicado junto a la página.
+  var FUENTE = (function () {
+    try {
+      var copia = document.documentElement.cloneNode(true);
+      Array.prototype.slice.call(copia.attributes).forEach(function (a) { if (a.name !== "lang") copia.removeAttribute(a.name); });
+      copia.querySelectorAll("script").forEach(function (s) { if (s.id !== "logica" && s.id !== "app") s.remove(); });
+      copia.querySelectorAll("base, iframe, meta[http-equiv]").forEach(function (n) { n.remove(); });
+      var cuerpo = copia.querySelector("body");
+      if (cuerpo) {
+        Array.prototype.slice.call(cuerpo.attributes).forEach(function (a) { cuerpo.removeAttribute(a.name); });
+        Array.prototype.slice.call(cuerpo.children).forEach(function (n) {
+          if (!n.matches("header.cabecera, main.disposicion, section#arcotel, footer.pie, script#logica, script#app")) n.remove();
+        });
+      }
+      return "<!doctype html>\n" + copia.outerHTML + "\n";
+    } catch (err) { return ""; }
+  })();
+  // Con un servidor, window.servicios.use("db" | "user" | "downloads") entrega la base de datos,
+  // la identidad de la cuenta y las descargas; sin él, el aplicativo funciona sin conexión.
+  var EN_PLATAFORMA = !!(window.servicios && typeof window.servicios.use === "function");
+  var CLAVE = "registro-lorawan-borrador-v1";
+  var NOMBRES_REGIMEN = { privada: "Red privada", servicio: "Servicio de conectividad IoT", comunitaria: "Red comunitaria", experimental: "Uso experimental" };
+  var uidN = 0;
+  function uid() { uidN += 1; return "u" + Date.now().toString(36) + uidN; }
+  function gwNuevo() { return { uid: uid(), eui: "", sitio: "", ubicacion: "", altura: "", marca: "", modelo: "", homologacion: "", potencia: "27", ganancia: "3", perdidas: "1", plan: "AU915", subbandas: [2], canales: "", bw: "125", dwell: "0", imt70: "nose" }; }
+  function devNuevo() { return { uid: uid(), marca: "", modelo: "", certificado: "", plan: "AU915", pire: "14", clase: "A", cantidad: "100", mensajesHora: "4", sf: "SF9" }; }
+  function estadoNuevo() {
+    return {
+      titular: { tipoPersona: "juridica", identificacion: "", nombre: "", correo: "", telefono: "" },
+      regimen: "privada",
+      regimenDatos: { usoPropio: false, yaPrestador: false, tituloServicio: "", isp: "", sinLucro: false, sinUsoComercial: false, comunidad: "", zona: "rural", institucion: "", objetivo: "", duracionMeses: "6", noComercial: false },
+      declaraciones: { sitios: false, publicacion: false, veracidad: false },
+      red: { nombre: "", servidorUbicacion: "propio", servidorPais: "", servidorProveedor: "", retorno: "propio_cable", retornoProveedor: "", datosPersonales: false, dpoCorreo: "", mecanismo: "", infraCritica: false },
+      concentradores: [gwNuevo()],
+      dispositivos: [devNuevo()],
+      parametros: JSON.parse(JSON.stringify(L.PARAMETROS))
+    };
+  }
+  // Completa un estado guardado o importado con los campos que falten (borradores de versiones anteriores).
+  function completar(e) {
+    var base = estadoNuevo();
+    ["titular", "regimenDatos", "red", "parametros", "declaraciones"].forEach(function (k) { e[k] = Object.assign(base[k], e[k] || {}); });
+    // Un SBU guardado que coincide con el de otro año (sin ajuste manual) se actualiza al vigente.
+    var sbuGuardado = L.num(e.parametros.sbu);
+    if (L.SBU_TABLA.some(function (x) { return x.valor === sbuGuardado; })) e.parametros.sbu = L.sbuVigente().valor;
+    if (["privada", "servicio", "comunitaria", "experimental"].indexOf(e.regimen) < 0) e.regimen = "privada";
+    if (!Array.isArray(e.concentradores)) e.concentradores = [];
+    e.concentradores = e.concentradores.map(function (g) {
+      var n = Object.assign(gwNuevo(), g || {});
+      if (!/^[A-Za-z0-9]+$/.test(String(n.uid))) n.uid = uid();
+      if (!Array.isArray(n.subbandas)) n.subbandas = [];
+      n.subbandas = n.subbandas.map(Number).filter(function (x) { return x >= 1 && x <= 8; });
+      if (n.dwell !== "1") n.dwell = "0";
+      if (["si", "no", "nose"].indexOf(n.imt70) < 0) n.imt70 = "nose";
+      if (["AU915", "AS923", "US915"].indexOf(n.plan) < 0) n.plan = "AU915";
+      return n;
+    });
+    if (!Array.isArray(e.dispositivos)) e.dispositivos = [];
+    e.dispositivos = e.dispositivos.map(function (d) { var n = Object.assign(devNuevo(), d || {}); if (!/^[A-Za-z0-9]+$/.test(String(n.uid))) n.uid = uid(); return n; });
+    return e;
+  }
+  function cargar() {
+    try {
+      var s = localStorage.getItem(CLAVE);
+      if (!s) return null;
+      var e = JSON.parse(s);
+      if (!e || !e.titular || !Array.isArray(e.concentradores)) return null;
+      return completar(e);
+    } catch (err) { return null; }
+  }
+  var est = cargar() || estadoNuevo();
+  var temporizador = null;
+  function guardar() {
+    clearTimeout(temporizador);
+    temporizador = setTimeout(function () { try { localStorage.setItem(CLAVE, JSON.stringify(est)); } catch (err) { /* sin almacenamiento */ } }, 400);
+  }
+
+  var registro = [], db = null, usuario = null, miId = null, puedeEscribir = null, esDueno = false, descargas = null, estadoReg = "conectando";
+  var mensajes = [];
+  // Expediente presentado por esta cuenta y dictamen de la ARCOTEL sobre él.
+  var miExp = null, miDictamen = null, confirmaBajaHasta = 0;
+  // Bandeja de la ARCOTEL: todos los expedientes y dictámenes (solo para quien hace de ARCOTEL).
+  var esArcotel = false, expedientes = [], dictamenes = {}, seleccion = null, dictamenSucio = false;
+  var NOMBRES_ESTADO = { recibido: "Recibido", revision: "En revisión", inscrito: "Inscrito", observado: "Observado", baja: "De baja" };
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s === undefined || s === null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  // ---- Campos estáticos ----------------------------------------------------------
+  function obtener(ruta) { return ruta.split(".").reduce(function (o, k) { return o ? o[k] : undefined; }, est); }
+  function fijar(ruta, valor) {
+    var partes = ruta.split("."), o = est;
+    for (var i = 0; i < partes.length - 1; i++) o = o[partes[i]];
+    o[partes[partes.length - 1]] = valor;
+  }
+  function sincronizarEstaticos() {
+    document.querySelectorAll("[data-ruta]").forEach(function (el) {
+      var v = obtener(el.getAttribute("data-ruta"));
+      if (el.type === "checkbox") el.checked = !!v;
+      else if (el.type === "radio") el.checked = el.value === v;
+      else el.value = v === undefined || v === null ? "" : v;
+    });
+  }
+
+  // ---- Listas dinámicas -------------------------------------------------------------
+  function opciones(lista, actual) {
+    return lista.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === actual ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("");
+  }
+  function htmlConcentrador(g, i) {
+    var id = function (c) { return "gw-" + g.uid + "-" + c; };
+    var campo = function (c, etiqueta, tipo, extra, nota) {
+      return '<div class="campo' + (extra && extra.ancho ? " ancho" : "") + '"' + (extra && extra.plan ? ' data-gw-plan="' + extra.plan + '"' : "") + '><label for="' + id(c) + '">' + etiqueta + "</label>" +
+        '<input type="' + tipo + '" id="' + id(c) + '" data-gw="' + g.uid + '" data-campo="' + c + '" value="' + esc(g[c]) + '"' + (tipo === "number" ? ' step="any"' : "") + (extra && extra.placeholder ? ' placeholder="' + esc(extra.placeholder) + '"' : "") + (extra && extra.mono ? ' autocomplete="off" spellcheck="false"' : "") + ">" +
+        (nota ? '<span class="nota">' + nota + "</span>" : "") + "</div>";
+    };
+    var chips = L.SUBBANDAS.map(function (s) {
+      var on = (g.subbandas || []).indexOf(s.id) >= 0;
+      return '<button type="button" class="chip" data-gw-sb="' + g.uid + '" data-sb="' + s.id + '" aria-pressed="' + on + '" title="Canales de subida de ' + L.fmt(s.canalMin) + " a " + L.fmt(s.canalMax) + ' MHz">' + s.nombre + "<small>" + L.fmt(s.canalMin) + "–" + L.fmt(s.canalMax) + "</small></button>";
+    }).join("");
+    return '<article class="equipo" data-gw-bloque="' + g.uid + '">' +
+      '<div class="equipo-cabeza"><h3>Concentrador ' + (i + 1) + "</h3>" +
+      (est.concentradores.length > 1 ? '<button type="button" class="boton discreto" data-quitar-gw="' + g.uid + '">Quitar</button>' : "") + "</div>" +
+      '<div class="campos">' +
+      campo("eui", "EUI del concentrador", "text", { placeholder: "AA555A0000000000", mono: true }, "16 dígitos hexadecimales; no se publica.") +
+      campo("sitio", "Nombre del sitio", "text", null, "Referencia interna; no se publica.") +
+      campo("ubicacion", "Ubicación", "text", null, '<span class="interpretada" id="' + id("ubicacion-txt") + '"></span>') +
+      campo("altura", "Altura de la antena sobre el suelo (m)", "number") +
+      campo("marca", "Marca del equipo", "text") + campo("modelo", "Modelo", "text") +
+      campo("homologacion", "Número del certificado de homologación", "text") +
+      campo("potencia", "Potencia conducida (dBm)", "number") + campo("ganancia", "Ganancia de antena (dBi)", "number") + campo("perdidas", "Pérdidas de cable (dB)", "number") +
+      '<div class="campo"><label for="' + id("plan") + '">Plan de canales</label><select id="' + id("plan") + '" data-gw="' + g.uid + '" data-campo="plan">' +
+      opciones([["AU915", "AU915-928 (recomendado)"], ["AS923", "AS923 (declarar canales)"], ["US915", "US902-928 (no permitido)"]], g.plan) + "</select></div>" +
+      '<div class="campo"><label for="' + id("dwell") + '">Tiempo de permanencia</label><select id="' + id("dwell") + '" data-gw="' + g.uid + '" data-campo="dwell">' +
+      opciones([["0", "Sin límite (régimen general)"], ["1", "400 ms (zona con límite activo)"]], g.dwell) + "</select></div>" +
+      campo("canales", "Canales de subida configurados (MHz)", "text", { ancho: true, plan: "AS923", placeholder: "923,2; 923,4" }, "Separados por punto y coma. Cada canal, con todo su ancho, debe quedar entre 915 y 928 MHz.") +
+      '<div class="campo" data-gw-plan="AS923"><label for="' + id("bw") + '">Ancho de banda de los canales</label><select id="' + id("bw") + '" data-gw="' + g.uid + '" data-campo="bw">' +
+      opciones([["125", "125 kHz"], ["250", "250 kHz"], ["500", "500 kHz"]], String(g.bw)) + "</select></div>" +
+      '<div class="campo" data-gw-plan="AU915"><label for="' + id("imt70") + '">Estación base IMT de servicios públicos (910–915 MHz) a menos de 1 km</label><select id="' + id("imt70") + '" data-gw="' + g.uid + '" data-campo="imt70">' +
+      opciones([["nose", "No se sabe"], ["no", "No hay"], ["si", "Sí hay"]], g.imt70) + '</select><span class="nota">Si la hay, la propuesta excluye la subbanda SB1.</span></div>' +
+      "</div>" +
+      '<div class="campo" data-gw-plan="AU915" style="margin-bottom:12px"><span class="etiqueta" id="' + id("subbandas") + '" tabindex="-1">Subbandas de subida (AU915-928)</span><div class="chips" role="group" aria-labelledby="' + id("subbandas") + '">' + chips + "</div></div>" +
+      '<div class="lecturas" id="' + id("lecturas") + '"></div>' +
+      "</article>";
+  }
+  function htmlDispositivo(d, i) {
+    var id = function (c) { return "dev-" + d.uid + "-" + c; };
+    var campo = function (c, etiqueta, tipo) {
+      return '<div class="campo"><label for="' + id(c) + '">' + etiqueta + '</label><input type="' + tipo + '" id="' + id(c) + '" data-dev="' + d.uid + '" data-campo="' + c + '" value="' + esc(d[c]) + '"' + (tipo === "number" ? ' step="any"' : "") + "></div>";
+    };
+    var sel = function (c, etiqueta, lista) {
+      return '<div class="campo"><label for="' + id(c) + '">' + etiqueta + '</label><select id="' + id(c) + '" data-dev="' + d.uid + '" data-campo="' + c + '">' + opciones(lista, d[c]) + "</select></div>";
+    };
+    return '<article class="equipo">' +
+      '<div class="equipo-cabeza"><h3>Modelo ' + (i + 1) + "</h3>" +
+      (est.dispositivos.length > 1 ? '<button type="button" class="boton discreto" data-quitar-dev="' + d.uid + '">Quitar</button>' : "") + "</div>" +
+      '<div class="campos">' +
+      campo("marca", "Marca", "text") + campo("modelo", "Modelo", "text") +
+      campo("certificado", "Número del certificado de homologación o constancia", "text") +
+      sel("plan", "Plan de canales configurado", [["AU915", "AU915-928"], ["AS923", "AS923"], ["US915", "US902-928"]]) +
+      campo("pire", "PIRE máxima (dBm)", "number") +
+      sel("clase", "Clase", [["A", "A"], ["B", "B"], ["C", "C"]]) +
+      campo("cantidad", "Cantidad estimada", "number") +
+      campo("mensajesHora", "Mensajes por hora por dispositivo", "number") +
+      sel("sf", "Factor de ensanchamiento típico", [["SF7", "SF7"], ["SF8", "SF8"], ["SF9", "SF9"], ["SF10", "SF10"], ["SF11", "SF11"], ["SF12", "SF12"]]) +
+      "</div></article>";
+  }
+  function renderListas() {
+    $("lista-gw").innerHTML = est.concentradores.map(htmlConcentrador).join("");
+    $("lista-dev").innerHTML = est.dispositivos.map(htmlDispositivo).join("");
+  }
+  function buscar(lista, u) { for (var i = 0; i < lista.length; i++) if (lista[i].uid === u) return lista[i]; return null; }
+
+  // ---- Regla de la banda --------------------------------------------------------
+  function renderRegla() {
+    var x = function (f) { return (f - 900) / 30 * 1000; };
+    var sel = L.subbandasDeclaradas(est);
+    var hayUS = est.concentradores.some(function (g) { return g.plan === "US915"; }) || est.dispositivos.some(function (d) { return d.plan === "US915"; });
+    var canalesAS = [];
+    est.concentradores.forEach(function (g) { if (g.plan === "AS923") { var bw = (L.num(g.bw) || 125) / 1000; L.canalesAS923(g.canales).forEach(function (f) { canalesAS.push({ f: f, bw: bw }); }); } });
+    var s = '<desc id="regla-desc">Regla de la banda de 900 a 930 MHz. Subbandas declaradas: ' + (sel.length ? sel.map(function (k) { return "SB" + k; }).join(", ") : "ninguna") + (canalesAS.length ? ". Canales AS923 declarados: " + canalesAS.length : "") + ".</desc>";
+    var seg = [[900, 910, "var(--imt-tinte)", "var(--imt)", "IMT, servicio móvil avanzado (EQA.40)"], [910, 915, "var(--sp-tinte)", "var(--sp)", "IMT, servicios\npúblicos (EQA.70)"], [915, 928, "var(--udbl-tinte)", "var(--udbl)", "UDBL (EQA.45)"], [928, 930, "var(--fuera)", "var(--imt)", ""]];
+    seg.forEach(function (q) {
+      s += '<rect x="' + x(q[0]) + '" y="8" width="' + (x(q[1]) - x(q[0])) + '" height="44" fill="' + q[2] + '"/>';
+      s += '<rect x="' + x(q[0]) + '" y="8" width="' + (x(q[1]) - x(q[0])) + '" height="3" fill="' + q[3] + '"/>';
+      if (q[4]) {
+        var lineas = q[4].split("\n");
+        s += '<text x="' + (x(q[0]) + 8) + '" y="' + (lineas.length > 1 ? 27 : 38) + '" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="' + (lineas.length > 1 ? 15 : 17) + '" font-weight="600" fill="var(--tinta)">' +
+          lineas.map(function (t, k) { return '<tspan x="' + (x(q[0]) + 8) + '"' + (k ? ' dy="17"' : "") + ">" + t + "</tspan>"; }).join("") + "</text>";
+      }
+    });
+    if (hayUS) {
+      s += '<rect x="' + x(902.24) + '" y="56" width="' + (x(914.96) - x(902.24)) + '" height="28" fill="var(--error-tinte)" stroke="var(--error)" stroke-dasharray="4 3"/>';
+      s += '<text x="' + x(908.6) + '" y="75" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="15" fill="var(--error)">Plan US902-928 declarado: fuera de banda</text>';
+    }
+    s += '<text x="' + (x(915) - 6) + '" y="76" text-anchor="end" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="15" fill="var(--tenue)">' + (hayUS ? "" : "Subida AU915") + "</text>";
+    L.SUBBANDAS.forEach(function (sb) {
+      var on = sel.indexOf(sb.id) >= 0;
+      s += '<rect class="sel" x="' + x(sb.desde) + '" y="58" width="' + (x(sb.hasta) - x(sb.desde)) + '" height="26" rx="2" fill="' + (on ? "var(--udbl)" : "var(--superficie)") + '" stroke="var(--udbl)" stroke-width="1"/>';
+      s += '<text x="' + ((x(sb.desde) + x(sb.hasta)) / 2) + '" y="76" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="15" font-weight="600" fill="' + (on ? "#FFFFFF" : "var(--udbl-fuerte)") + '">' + sb.nombre + "</text>";
+      s += '<text x="' + ((x(sb.desde) + x(sb.hasta)) / 2) + '" y="100" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="13" fill="var(--tenue)">' + L.CAMPANA[sb.id] + "/9</text>";
+    });
+    canalesAS.forEach(function (c) {
+      var fuera = c.f - c.bw / 2 < 915 || c.f + c.bw / 2 > 928;
+      var x0 = Math.max(0, Math.min(1000, x(c.f - c.bw / 2))), x1 = Math.max(0, Math.min(1000, x(c.f + c.bw / 2)));
+      s += '<rect x="' + x0 + '" y="86" width="' + Math.max(2, x1 - x0) + '" height="8" fill="' + (fuera ? "var(--error)" : "var(--udbl-fuerte)") + '"><title>Canal AS923 de ' + L.fmt(c.f, 3) + " MHz</title></rect>";
+    });
+    s += '<text x="' + (x(915) - 6) + '" y="122" text-anchor="end" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="15" fill="var(--tenue)">Bajada AU915</text>';
+    L.BAJADA.forEach(function (f) { s += '<rect x="' + x(f - 0.25) + '" y="110" width="' + (x(f + 0.25) - x(f - 0.25)) + '" height="16" fill="var(--udbl-fuerte)" opacity="0.75"/>'; });
+    s += '<line x1="0" y1="140" x2="1000" y2="140" stroke="var(--linea)"/>';
+    for (var f = 900; f <= 930; f += 5) {
+      s += '<line x1="' + x(f) + '" y1="136" x2="' + x(f) + '" y2="146" stroke="var(--tenue)"/>';
+      s += '<text x="' + x(f) + '" y="166" text-anchor="' + (f === 900 ? "start" : f === 930 ? "end" : "middle") + '" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="16" fill="var(--tenue)">' + f + (f === 930 ? " MHz" : "") + "</text>";
+    }
+    [915, 928].forEach(function (f) { s += '<line x1="' + x(f) + '" y1="8" x2="' + x(f) + '" y2="146" stroke="var(--udbl)" stroke-width="2"/>'; });
+    $("regla").innerHTML = s;
+  }
+
+  // ---- Mapa esquemático -------------------------------------------------------------
+  function renderMapa() {
+    var defecto = Math.max(0.25, (L.num(est.parametros.radioCoord) || 5) / 2);
+    var propios = [], otros = [];
+    est.concentradores.forEach(function (g, i) {
+      var u = L.interpretarUbicacion(g.ubicacion);
+      if (u && L.enEcuador(u.lat, u.lon)) { var R = L.alcanceFlota(est, g); propios.push({ lat: u.lat, lon: u.lon, n: i + 1, r: isFinite(R) ? R : defecto }); }
+    });
+    registro.forEach(function (e) { (e.concentradores || []).forEach(function (o) { if (isFinite(o.lat) && isFinite(o.lon)) otros.push({ lat: o.lat, lon: o.lon, red: e.red, r: isFinite(L.num(o.alcance)) ? L.num(o.alcance) : defecto }); }); });
+    var todos = propios.concat(otros);
+    if (!todos.length) { $("mapa").innerHTML = '<p class="nota">Ingresa la ubicación de un concentrador para verlo aquí.</p>'; return; }
+    var lat0 = todos.reduce(function (a, p) { return a + p.lat; }, 0) / todos.length;
+    var kx = 111.32 * Math.cos(lat0 * Math.PI / 180), ky = 110.57;
+    var xs = [], ys = [];
+    todos.forEach(function (p) { xs.push(p.lon * kx - p.r, p.lon * kx + p.r); ys.push(p.lat * ky - p.r, p.lat * ky + p.r); });
+    var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs), minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
+    var ancho = Math.max(maxX - minX, maxY - minY, 2) * 1.08, cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    var W = 340, H = 300, esc2 = Math.min(W, H) / ancho;
+    var px = function (lon) { return W / 2 + (lon * kx - cx) * esc2; };
+    var py = function (lat) { return H / 2 - (lat * ky - cy) * esc2; };
+    var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Mapa esquemático con ' + propios.length + " concentradores del expediente y " + otros.length + ' inscritos, con sus alcances estimados">';
+    otros.forEach(function (p) { s += '<circle cx="' + px(p.lon) + '" cy="' + py(p.lat) + '" r="' + p.r * esc2 + '" fill="none" stroke="var(--tenue)" stroke-dasharray="2 3"/>'; });
+    propios.forEach(function (p) { s += '<circle cx="' + px(p.lon) + '" cy="' + py(p.lat) + '" r="' + p.r * esc2 + '" fill="var(--udbl-tinte)" fill-opacity="0.5" stroke="var(--udbl)" stroke-dasharray="3 3"/>'; });
+    otros.forEach(function (p) { s += '<circle cx="' + px(p.lon) + '" cy="' + py(p.lat) + '" r="5" fill="var(--superficie)" stroke="var(--tinta)" stroke-width="1.5"><title>' + esc(p.red) + "</title></circle>"; });
+    propios.forEach(function (p) {
+      s += '<circle cx="' + px(p.lon) + '" cy="' + py(p.lat) + '" r="6" fill="var(--udbl)"/>';
+      s += '<text x="' + (px(p.lon) + 9) + '" y="' + (py(p.lat) - 7) + '" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="15" font-weight="600" fill="var(--tinta)">' + p.n + "</text>";
+    });
+    var barra = Math.pow(10, Math.floor(Math.log10(ancho / 3)));
+    s += '<line x1="12" y1="' + (H - 14) + '" x2="' + (12 + barra * esc2) + '" y2="' + (H - 14) + '" stroke="var(--tinta)" stroke-width="2"/>';
+    s += '<text x="12" y="' + (H - 20) + '" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="13" fill="var(--tenue)">' + L.fmt(barra, barra < 1 ? 1 : 0) + " km</text>";
+    s += "</svg>";
+    $("mapa").innerHTML = s;
+  }
+
+  // ---- Lecturas, validación y resumen -------------------------------------------
+  function actualizar() {
+    var tipo = est.titular.tipoPersona;
+    $("l-identificacion").textContent = tipo === "natural" ? "Cédula o RUC" : "RUC";
+    document.querySelectorAll("[data-regimen]").forEach(function (el) { el.hidden = el.getAttribute("data-regimen") !== est.regimen; });
+    document.querySelectorAll('[data-si="nube_ext"]').forEach(function (el) { el.classList.toggle("oculto", est.red.servidorUbicacion !== "nube_ext"); });
+    document.querySelectorAll("[data-si-datos]").forEach(function (el) { el.classList.toggle("oculto", !est.red.datosPersonales); });
+
+    est.concentradores.forEach(function (g) {
+      var bloque = document.querySelector('[data-gw-bloque="' + g.uid + '"]');
+      if (bloque) bloque.querySelectorAll("[data-gw-plan]").forEach(function (el) { el.classList.toggle("oculto", el.getAttribute("data-gw-plan") !== g.plan); });
+      var u = L.interpretarUbicacion(g.ubicacion);
+      var txt = $("gw-" + g.uid + "-ubicacion-txt");
+      if (txt) {
+        if (!String(g.ubicacion || "").trim()) { txt.textContent = "Ejemplo: -2,8974; -79,0049 o 4X3V+Q2M Cuenca"; txt.className = "interpretada"; }
+        else if (u) { txt.textContent = L.fmt(u.lat, 5) + "; " + L.fmt(u.lon, 5) + " (" + u.fuente + ")"; txt.className = "interpretada"; }
+        else { txt.textContent = "No se reconoce el formato."; txt.className = "interpretada mal"; }
+      }
+      var lect = $("gw-" + g.uid + "-lecturas");
+      if (lect) {
+        var e = L.pire(g);
+        var d = isFinite(e) ? L.rni(e) : null;
+        var baj = L.bajadaGw(g);
+        var dep = isFinite(e) ? L.densidadEspectral(e, baj.ancho) : NaN;
+        var R = L.alcanceFlota(est, g);
+        lect.innerHTML = "<span>PIRE: <b>" + L.fmt(e) + " dBm</b></span>" +
+          "<span>Densidad espectral de bajada: <b>" + L.fmt(dep) + " mW</b> por 3 kHz, en canales de " + L.fmt(baj.ancho, 0) + " kHz <span class=\"tenue\">(máx. " + L.DEP_MAX + ")</span></span>" +
+          "<span>Alcance estimado de la flota: <b>" + (isFinite(R) ? L.fmt(R) + " km" : "—") + "</b>; radio de coordinación: <b>" + L.fmt(L.radioCoordinacion(est, g)) + " km</b>" + (isFinite(R) ? "" : ' <span class="tenue">(por defecto)</span>') + "</span>" +
+          "<span>Distancia de seguridad RNI (Res. 01-01-CONATEL-2005): <b>" + (d ? L.fmt(d.publico * 100, 0) + " cm" : "—") + "</b> público general, <b>" + (d ? L.fmt(d.ocupacional * 100, 0) + " cm" : "—") + "</b> ocupacional</span>";
+      }
+    });
+
+    var c = L.cargaCanal(est);
+    $("carga").innerHTML = "<span>Canales de subida declarados: <b>" + c.canales + "</b></span>" +
+      "<span>Tramas por segundo: <b>" + L.fmt(c.tramasPorSegundo, 2) + "</b></span>" +
+      "<span>Ocupación temporal por canal: <b>" + (isFinite(c.ocupacion) ? L.fmt(c.ocupacion * 100, 2) + " %" : "—") + "</b> <span class=\"tenue\">(umbral " + L.fmt(L.num(est.parametros.umbralOcupacion), 0) + " %)</span></span>" +
+      "<span>Probabilidad de colisión estimada: <b>" + (isFinite(c.pCol) ? L.fmt(c.pCol * 100) + " %" : "—") + "</b></span>";
+    $("carga").setAttribute("tabindex", "-1");
+
+    mensajes = L.validar(est, registro.filter(function (e) { return e.id !== miId; }));
+    var nE = mensajes.filter(function (m) { return m.nivel === "error"; }).length;
+    var nA = mensajes.filter(function (m) { return m.nivel === "aviso"; }).length;
+    $("n-error").textContent = nE; $("n-aviso").textContent = nA;
+    $("l-error").textContent = nE === 1 ? "error" : "errores"; $("l-aviso").textContent = nA === 1 ? "aviso" : "avisos";
+    var orden = { error: 0, aviso: 1, info: 2 };
+    var lista = mensajes.slice().sort(function (a, b) { return orden[a.nivel] - orden[b.nivel] || a.paso.localeCompare(b.paso); });
+    $("mensajes").innerHTML = lista.length ? lista.map(function (m) {
+      return '<li class="' + m.nivel + '"><button type="button" data-ancla="' + esc(m.ancla) + '">' + esc(m.paso + ". " + m.texto) + (m.norma ? '<span class="norma">' + esc(m.norma) + "</span>" : "") + "</button></li>";
+    }).join("") : '<li class="vacio">El expediente no tiene errores ni avisos.</li>';
+
+    var porPaso = L.resumenPorPaso(mensajes);
+    document.querySelectorAll(".paso").forEach(function (sec) {
+      var p = sec.getAttribute("data-paso");
+      var r = porPaso[p];
+      var estado, texto;
+      if (p === "RL-5") { estado = nE ? "error" : "ok"; texto = nE ? "Corrige los errores para presentar" : "Listo para presentar"; }
+      else if (r.error) { estado = "error"; texto = r.error + (r.error === 1 ? " error" : " errores"); }
+      else { estado = "ok"; texto = r.aviso ? r.aviso + (r.aviso === 1 ? " aviso" : " avisos") : "Completo"; }
+      sec.setAttribute("data-estado", estado);
+      var lbl = document.querySelector('[data-estado-de="' + p + '"]');
+      if (lbl) lbl.textContent = texto;
+    });
+
+    var sbs = L.subbandasDeclaradas(est);
+    var pires = est.concentradores.map(function (g) { return L.pire(g); }).filter(isFinite);
+    var pagos = L.pagosReferencia(est);
+    $("resumen-final").innerHTML = "<dl>" +
+      "<dt>Titular</dt><dd>" + esc(est.titular.nombre || "Sin nombre") + "</dd>" +
+      "<dt>Régimen</dt><dd>" + NOMBRES_REGIMEN[est.regimen] + "</dd>" +
+      "<dt>Título</dt><dd>" + esc(L.tituloHabilitante(est)) + "</dd>" +
+      "<dt>Pagos de referencia</dt><dd>" + esc(pagos.texto) + "</dd>" +
+      "<dt>Red</dt><dd>" + esc(est.red.nombre || "Sin nombre") + "</dd>" +
+      "<dt>Concentradores</dt><dd>" + est.concentradores.length + (pires.length ? ", PIRE máxima " + L.fmt(Math.max.apply(null, pires)) + " dBm" : "") + "</dd>" +
+      "<dt>Subbandas</dt><dd>" + (sbs.length ? sbs.map(function (k) { return "SB" + k; }).join(", ") : "Ninguna") + "</dd>" +
+      "<dt>Dispositivos</dt><dd>" + est.dispositivos.reduce(function (a, d) { return a + (L.num(d.cantidad) || 0); }, 0) + " en " + est.dispositivos.length + (est.dispositivos.length === 1 ? " modelo" : " modelos") + "</dd>" +
+      "<dt>Validación</dt><dd>" + nE + (nE === 1 ? " error" : " errores") + ", " + nA + (nA === 1 ? " aviso" : " avisos") + "</dd></dl>";
+
+    $("json").value = JSON.stringify(L.expediente(est, mensajes), null, 2);
+    var bloqueo = nE > 0 || !db || !miId || puedeEscribir === false;
+    $("presentar").textContent = miExp && !miExp.baja ? "Presentar de nuevo (actualizar)" : "Presentar a la ARCOTEL";
+    $("presentar").disabled = bloqueo;
+    $("presentar").title = nE > 0 ? "Corrige los errores antes de presentar el expediente." : !EN_PLATAFORMA ? "En esta versión, descarga el expediente en formato JSON y entrégalo a la ARCOTEL." : !db || !miId ? "La presentación en línea no está disponible en esta vista." : puedeEscribir === false ? "Tu nivel de acceso no permite presentar expedientes." : "";
+
+    renderRegla();
+    renderMapa();
+    renderRegistro();
+    renderMiEstado();
+  }
+
+  // ---- Fechas y archivos -------------------------------------------------------------
+  function dos(n) { return (n < 10 ? "0" : "") + n; }
+  function cuenta(n, uno, varios) { return n + " " + (n === 1 ? uno : varios); }
+  function hoyISO() { var d = new Date(); return d.getFullYear() + "-" + dos(d.getMonth() + 1) + "-" + dos(d.getDate()); }
+  function fechaHora(iso) {
+    var d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return "—";
+    return d.getDate() + "/" + dos(d.getMonth() + 1) + "/" + d.getFullYear() + ", " + dos(d.getHours()) + ":" + dos(d.getMinutes());
+  }
+  function fechaCorta(iso) { var d = new Date(iso); return !iso || isNaN(d.getTime()) ? "—" : d.getDate() + "/" + dos(d.getMonth() + 1) + "/" + d.getFullYear(); }
+  // Entrega un archivo al usuario: con la capacidad de descargas de la plataforma o, en la
+  // versión descargada (fuera de la plataforma), con una descarga normal del navegador.
+  function guardarArchivo(nombre, contenido, tipo, aviso) {
+    aviso = aviso || avisar;
+    if (descargas) {
+      return descargas.save({ filename: nombre, data: contenido }).then(function () { return true; }).catch(function (e) {
+        if (e && e.code === "declined") aviso("Descarga cancelada.", false);
+        else if (e && e.code === "rate_limited") aviso("Hay otra descarga pendiente; inténtalo en unos segundos.", false);
+        else aviso("No se pudo descargar el archivo.", false);
+        return null;
+      });
+    }
+    if (!EN_PLATAFORMA) {
+      try {
+        var url = URL.createObjectURL(new Blob([contenido], { type: (tipo || "application/octet-stream") + ";charset=utf-8" }));
+        var a = document.createElement("a");
+        a.href = url; a.download = nombre; a.style.display = "none";
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 2000);
+        return Promise.resolve(true);
+      } catch (err) { /* sin descarga */ }
+    }
+    return Promise.resolve(false);
+  }
+  function limpio(x) { return JSON.parse(JSON.stringify(x)); }
+
+  // ---- Descarga del aplicativo: copia que funciona sin conexión --------------------------------
+  function avisarAcceso(texto, ok) { var el = $("acceso-msg"); el.textContent = texto; el.className = "mensaje-vivo " + (ok ? "ok" : "mal"); }
+  function descargarApp() {
+    var leer = EN_PLATAFORMA && window.fetch
+      ? fetch("aplicativo/registro_lorawan.txt", { cache: "no-store" }).then(function (r) {
+          if (!r.ok) throw new Error("http");
+          return r.text();
+        }).then(function (t) { if (!/^\s*<!doctype html>/i.test(t)) throw new Error("formato"); return t; })
+      : Promise.reject(new Error("sin archivo"));
+    leer.catch(function () { return FUENTE; }).then(function (src) {
+      if (!src) { avisarAcceso("No se pudo preparar la copia descargable del aplicativo.", false); return; }
+      return guardarArchivo("registro_lorawan.html", src, "text/html", avisarAcceso).then(function (ok) {
+        if (ok) avisarAcceso("Aplicativo descargado. Ábrelo con un navegador: funciona sin conexión y genera el expediente que luego presentas.", true);
+        else if (ok === false) avisarAcceso("La descarga no está disponible en esta vista.", false);
+      });
+    });
+  }
+
+  // ---- Presentación del expediente a la ARCOTEL --------------------------------------------
+  function nombreEstado(e) { return NOMBRES_ESTADO[e] || NOMBRES_ESTADO.recibido; }
+  function renderMiEstado() {
+    var el = $("mi-estado");
+    var conFoco = document.activeElement && document.activeElement.id === "dar-baja";
+    var confirmando = Date.now() < confirmaBajaHasta;
+    if (!EN_PLATAFORMA) { el.innerHTML = "<p>Esta versión no está conectada a una base de datos: descarga el expediente en formato JSON y entrégalo a la ARCOTEL, que lo incorpora a su bandeja.</p>"; return; }
+    if (!db || !miId) { el.innerHTML = estadoReg === "conectando" ? "" : "<p>La presentación en línea no está disponible en esta vista; puedes descargar el expediente y entregarlo a la ARCOTEL.</p>"; return; }
+    if (!miExp && puedeEscribir === false) { el.innerHTML = "<p>Con tu nivel de acceso no puedes presentar en línea. Descarga el expediente (JSON) y entrégalo a la ARCOTEL, que lo incorpora a su bandeja, como se hace con los archivos del AVIS.</p>"; return; }
+    if (!miExp) { el.innerHTML = "<p>Aún no has presentado este expediente. Al presentarlo, la ARCOTEL lo recibe completo, con los datos del titular, y lo revisa en su bandeja; el registro público muestra solo los datos técnicos que autorices.</p>"; return; }
+    var estado = miExp.baja ? "baja" : (miDictamen && NOMBRES_ESTADO[miDictamen.estado] ? miDictamen.estado : "recibido");
+    var obs = miDictamen && miDictamen.observaciones ? String(miDictamen.observaciones) : "";
+    var pendiente = !miExp.baja && miDictamen && miDictamen.fecha && String(miExp.actualizado) > String(miDictamen.fecha);
+    var envios = L.num(miExp.envios) || 1;
+    el.innerHTML = "<p><strong>Expediente presentado</strong> el " + esc(fechaHora(miExp.presentado)) + (envios > 1 ? "; última actualización el " + esc(fechaHora(miExp.actualizado)) + " (" + envios + " envíos)" : "") + ".</p>" +
+      "<p>Estado en la ARCOTEL: <span class=\"chip-estado " + estado + "\">" + nombreEstado(estado) + "</span>" + (pendiente ? ' <span class="nota">(lo actualizaste después del último dictamen)</span>' : "") + "</p>" +
+      (obs ? "<p>Observaciones de la ARCOTEL: " + esc(obs) + "</p>" : "") +
+      (miExp.publicado && !miExp.baja ? '<p class="nota">Sus datos técnicos figuran en el registro público de concentradores.</p>' : "") +
+      (miExp.baja ? "" : '<div class="acciones"><button type="button" class="boton peligro" id="dar-baja">' + (confirmando ? "Confirmar: dar de baja la red" : "Dar de baja la red") + "</button></div>");
+    if (conFoco && $("dar-baja")) $("dar-baja").focus({ preventScroll: true });
+  }
+  function presentar() {
+    if (!db || !miId) return;
+    var nE = mensajes.filter(function (m) { return m.nivel === "error"; }).length;
+    if (nE) { avisar("Corrige los errores antes de presentar el expediente.", false); return; }
+    var ahora = new Date().toISOString();
+    var autoriza = !!(est.declaraciones && est.declaraciones.publicacion);
+    var doc = limpio({
+      expediente: L.expediente(est, mensajes),
+      presentado: (miExp && miExp.presentado) || ahora,
+      actualizado: ahora,
+      canal: "en línea",
+      envios: ((miExp && L.num(miExp.envios)) || 0) + 1,
+      baja: false,
+      ejemplo: false,
+      publicado: autoriza
+    });
+    var previa = null;
+    registro.forEach(function (e) { if (e.id === miId) previa = e; });
+    $("presentar").disabled = true;
+    db.collection("expedientes").doc(miId).set(doc).then(function () {
+      if (autoriza) return db.collection("registros").doc(miId).set(L.entradaRegistro(est, previa && previa.creado)).then(function () { return "publicado"; });
+      if (previa) return db.collection("registros").doc(miId).delete().then(function () { return "retirado"; });
+      return "reservado";
+    }).then(function (r) {
+      avisar((doc.envios > 1 ? "Expediente actualizado y presentado de nuevo a la ARCOTEL" : "Expediente presentado a la ARCOTEL") +
+        (r === "publicado" ? "; sus datos técnicos figuran en el registro público." : r === "retirado" ? "; se retiró del registro público porque no autorizaste la publicación." : "; no aparece en el registro público porque no autorizaste la publicación."), true);
+    }).catch(function (e) {
+      if (e && e.code === "invalid_argument") { puedeEscribir = false; avisar("Tu nivel de acceso no permite presentar expedientes en este prototipo.", false); }
+      else if (e && e.code === "quota_exceeded") avisar("La base de datos del aplicativo está llena; la ARCOTEL debe depurarla.", false);
+      else avisar("No se pudo presentar el expediente; inténtalo de nuevo.", false);
+    }).then(function () { actualizar(); });
+  }
+  function darDeBaja() {
+    if (!db || !miId || !miExp) return;
+    db.collection("expedientes").doc(miId).update({ baja: true, actualizado: new Date().toISOString() }).then(function () {
+      if (registro.some(function (e) { return e.id === miId; })) return db.collection("registros").doc(miId).delete();
+    }).then(function () { avisar("Diste de baja la red: la ARCOTEL lo verá en su bandeja y la red salió del registro público.", true); })
+      .catch(function () { avisar("No se pudo registrar la baja; inténtalo de nuevo.", false); });
+  }
+
+  // ---- Bandeja de la ARCOTEL --------------------------------------------------------------
+  function avisarArcotel(texto, ok) { var el = $("arcotel-msg"); el.textContent = texto; el.className = "mensaje-vivo " + (ok ? "ok" : "mal"); }
+  function estadoDe(x) {
+    if (x.baja) return "baja";
+    var d = dictamenes[x.id];
+    return d && NOMBRES_ESTADO[d.estado] ? d.estado : "recibido";
+  }
+  function resumenExp(x) {
+    var e = x.expediente || {}, t = e.titular || {}, r = e.regimen || {};
+    var gws = Array.isArray(e.concentradores) ? e.concentradores : [], devs = Array.isArray(e.flotaDeDispositivos) ? e.flotaDeDispositivos : [];
+    var sbs = {};
+    gws.forEach(function (g) { (Array.isArray(g.subbandasDeSubida) ? g.subbandasDeSubida : []).forEach(function (s) { sbs[String(s)] = true; }); });
+    var pires = gws.map(function (g) { return L.num(g.pire_dBm); }).filter(isFinite);
+    var cobra = r.tipo === "privada" || r.tipo === "servicio";
+    var val = e.validacion || {};
+    return {
+      id: x.id, red: String((e.nucleoDeRed && e.nucleoDeRed.nombre) || "Red sin nombre"), titular: String(t.nombre || "Sin nombre"),
+      identificacion: String(t.identificacion || ""), regimen: String(r.tipo || ""), titulo: String(r.tituloHabilitante || ""),
+      n: gws.length, subbandas: Object.keys(sbs).sort(), pireMax: pires.length ? Math.max.apply(null, pires) : NaN,
+      dispositivos: devs.reduce(function (a, d) { return a + (L.num(d.cantidadEstimada) || 0); }, 0),
+      errores: L.num(val.errores), avisos: L.num(val.avisos), tarifa: cobra ? 0.016 * gws.length : 0,
+      estado: estadoDe(x), presentado: String(x.presentado || ""), actualizado: String(x.actualizado || ""), canal: String(x.canal || "en línea"), ejemplo: !!x.ejemplo
+    };
+  }
+  function cifra(valor, etiqueta, detalle) {
+    return '<div class="cifra"><b>' + esc(valor) + "</b><span>" + esc(etiqueta) + (detalle ? "<br>" + esc(detalle) : "") + "</span></div>";
+  }
+  function renderArcotel() {
+    $("arcotel").hidden = !esArcotel;
+    $("ir-arcotel").classList.toggle("oculto", !esArcotel);
+    if (!esArcotel) return;
+    var filas = expedientes.map(resumenExp).sort(function (a, b) { return b.presentado.localeCompare(a.presentado); });
+    var vigentes = filas.filter(function (f) { return f.estado !== "baja"; });
+    var inscritas = filas.filter(function (f) { return f.estado === "inscrito"; });
+    var nEstado = function (k) { return filas.filter(function (f) { return f.estado === k; }).length; };
+    var suma = function (lista, k) { return lista.reduce(function (a, f) { return a + f[k]; }, 0); };
+    var sbu = L.num(est.parametros.sbu) || L.sbuVigente().valor;
+    var tIns = suma(inscritas, "tarifa"), tVig = suma(vigentes, "tarifa");
+    $("arcotel-cifras").innerHTML =
+      cifra(vigentes.length, vigentes.length === 1 ? "expediente vigente" : "expedientes vigentes", cuenta(nEstado("recibido"), "recibido", "recibidos") + ", " + nEstado("revision") + " en revisión, " + cuenta(nEstado("observado"), "observado", "observados") + ", " + cuenta(inscritas.length, "inscrito", "inscritos")) +
+      cifra(suma(vigentes, "n"), "concentradores declarados", suma(inscritas, "n") + " en redes inscritas") +
+      cifra(suma(vigentes, "dispositivos"), "dispositivos declarados", "en " + cuenta(vigentes.length, "red", "redes")) +
+      cifra(L.fmt(tIns, 3) + " SBU", "cobro mensual de referencia de las redes inscritas", "USD " + L.fmt(tIns * sbu, 2) + " al mes; con todos los expedientes vigentes, " + L.fmt(tVig, 3) + " SBU (USD " + L.fmt(tVig * sbu, 2) + ")");
+    var fe = $("filtro-estado").value, fr = $("filtro-regimen").value, ft = $("filtro-texto").value.trim().toLowerCase();
+    var vis = filas.filter(function (f) {
+      return (!fe || f.estado === fe) && (!fr || f.regimen === fr) && (!ft || (f.red + " " + f.titular + " " + f.identificacion).toLowerCase().indexOf(ft) >= 0);
+    });
+    var cab = '<thead><tr><th>Presentado</th><th>Red</th><th>Titular</th><th>Régimen</th><th class="num">Conc.</th><th>Subbandas</th><th class="num">PIRE máx. (dBm)</th><th class="num">Disp.</th><th>Validación</th><th>Estado</th><th>Acción</th></tr></thead>';
+    var cuerpo = vis.map(function (f) {
+      return "<tr" + (seleccion === f.id ? ' class="sel"' : "") + "><td>" + esc(fechaCorta(f.presentado)) + '<span class="meta">' + esc(f.canal) + "</span></td>" +
+        "<td>" + esc(f.red) + (f.ejemplo ? '<span class="meta">ejemplo ficticio</span>' : "") + "</td>" +
+        "<td>" + esc(f.titular) + '<span class="meta">' + esc(f.identificacion) + "</span></td>" +
+        "<td>" + esc(NOMBRES_REGIMEN[f.regimen] || f.regimen) + "</td>" +
+        '<td class="num">' + f.n + "</td><td>" + esc(f.subbandas.join(", ") || "—") + "</td>" +
+        '<td class="num">' + esc(L.fmt(f.pireMax)) + '</td><td class="num">' + f.dispositivos + "</td>" +
+        "<td>" + (isFinite(f.errores) ? cuenta(f.errores, "error", "errores") + ", " + cuenta(f.avisos, "aviso", "avisos") : "—") + "</td>" +
+        '<td><span class="chip-estado ' + f.estado + '">' + nombreEstado(f.estado) + "</span></td>" +
+        '<td><button type="button" class="boton discreto" data-ver="' + esc(f.id) + '" aria-label="Ver el expediente de ' + esc(f.red) + '">Ver</button></td></tr>';
+    }).join("");
+    $("arcotel-tabla").innerHTML = cab + "<tbody>" + (cuerpo || '<tr><td colspan="11">' + (filas.length ? "Ningún expediente coincide con los filtros." : "Aún no hay expedientes presentados.") + "</td></tr>") + "</tbody>";
+    // El detalle se rehace con cada cambio, salvo mientras se escribe un dictamen sin guardar.
+    var caja = $("arcotel-detalle"), activo = document.activeElement;
+    if (seleccion && !dictamenSucio && !(caja.contains(activo) && /^(TEXTAREA|SELECT|INPUT)$/.test(activo.tagName))) renderDetalle();
+  }
+  var SERVIDOR = { propio: "instalación propia en Ecuador", nube_ec: "nube en Ecuador", nube_ext: "nube en el extranjero" };
+  var RETORNO = { propio_cable: "fibra o cable propio", propio_radio: "enlace radioeléctrico propio", isp: "proveedor de acceso a Internet", movil: "red móvil de un operador" };
+  function planTexto(g) {
+    if (g.planDeCanales === "AU915") return "AU915-928: " + ((Array.isArray(g.subbandasDeSubida) ? g.subbandasDeSubida : []).join(", ") || "sin subbandas");
+    if (g.planDeCanales === "AS923") return "AS923: " + (Array.isArray(g.canalesAS923_MHz) ? g.canalesAS923_MHz : []).map(function (f) { return L.fmt(L.num(f), 3); }).join("; ") + " MHz";
+    return String(g.planDeCanales || "—");
+  }
+  function buscarExp(id) { var x = null; expedientes.forEach(function (e) { if (e.id === id) x = e; }); return x; }
+  function renderDetalle() {
+    var caja = $("arcotel-detalle");
+    var foco = caja.contains(document.activeElement) ? document.activeElement.id : "";
+    var x = buscarExp(seleccion);
+    if (!x) { caja.hidden = true; caja.innerHTML = ""; return; }
+    var f = resumenExp(x), e = x.expediente || {}, t = e.titular || {}, nr = e.nucleoDeRed || {}, d = dictamenes[x.id] || {};
+    var recalculo;
+    try {
+      var estX = desdeExpediente(e);
+      estX.declaraciones = Object.assign({ sitios: false, publicacion: false, veracidad: false }, e.declaraciones || {});
+      var M = L.validar(estX, registro.filter(function (q) { return q.id !== x.id; }));
+      var nErr = M.filter(function (m) { return m.nivel === "error"; }).length, nAv = M.filter(function (m) { return m.nivel === "aviso"; }).length;
+      recalculo = nErr + (nErr === 1 ? " error" : " errores") + " y " + nAv + (nAv === 1 ? " aviso" : " avisos") + " con las reglas vigentes";
+    } catch (err) { recalculo = "no se pudo recalcular: el formato no se reconoce"; }
+    var gws = Array.isArray(e.concentradores) ? e.concentradores : [], devs = Array.isArray(e.flotaDeDispositivos) ? e.flotaDeDispositivos : [];
+    var envios = L.num(x.envios) || 1;
+    caja.hidden = false;
+    caja.innerHTML =
+      '<div class="equipo-cabeza"><h3>' + esc(f.red) + ' <span class="chip-estado ' + f.estado + '">' + nombreEstado(f.estado) + '</span></h3><button type="button" class="boton discreto" id="cerrar-detalle">Cerrar</button></div>' +
+      "<dl>" +
+      "<dt>Titular</dt><dd>" + esc(f.titular) + " · " + esc(f.identificacion) + " · " + esc(t.correo || "sin correo") + (t.telefono ? " · " + esc(t.telefono) : "") + "</dd>" +
+      "<dt>Régimen</dt><dd>" + esc(NOMBRES_REGIMEN[f.regimen] || f.regimen) + ". " + esc(f.titulo) + "</dd>" +
+      "<dt>Núcleo de red</dt><dd>Servidor: " + esc(SERVIDOR[nr.servidorUbicacion] || "—") + (nr.servidorUbicacion === "nube_ext" && nr.servidorPais ? " (" + esc(nr.servidorPais) + ")" : "") + "; retorno: " + esc(RETORNO[nr.retorno] || "—") + (nr.datosPersonales ? "; trata datos personales" : "") + (nr.infraCritica ? "; sirve a infraestructura crítica" : "") + "</dd>" +
+      "<dt>Pagos de referencia</dt><dd>" + esc((e.pagosDeReferencia && e.pagosDeReferencia.texto) || "—") + "</dd>" +
+      "<dt>Presentación</dt><dd>" + esc(fechaHora(x.presentado)) + " (" + esc(f.canal) + ")" + (envios > 1 ? "; actualizado el " + esc(fechaHora(x.actualizado)) + ", " + envios + " envíos" : "") + (x.publicado ? "; publicado en el registro" : "; sin autorización de publicación") + "</dd>" +
+      "<dt>Validación</dt><dd>Al presentarlo: " + (isFinite(f.errores) ? cuenta(f.errores, "error", "errores") + " y " + cuenta(f.avisos, "aviso", "avisos") : "—") + "; recalculada: " + esc(recalculo) + "</dd>" +
+      "</dl>" +
+      '<div class="scroll"><table class="tabla"><thead><tr><th>N.º</th><th>EUI</th><th>Ubicación</th><th class="num">Altura (m)</th><th>Equipo y certificado</th><th class="num">PIRE (dBm)</th><th>Plan y canales</th><th>400 ms</th><th class="num">Alcance (km)</th></tr></thead><tbody>' +
+      gws.map(function (g, i) {
+        var u = g.ubicacion || {}, eq = g.equipo || {};
+        return "<tr><td>" + (i + 1) + "</td><td>" + esc(g.eui || "") + "</td><td>" + (isFinite(L.num(u.latitud)) ? esc(L.fmt(L.num(u.latitud), 5) + "; " + L.fmt(L.num(u.longitud), 5)) : "—") + '</td><td class="num">' + esc(L.fmt(L.num(g.alturaAntena_m), 0)) +
+          "</td><td>" + esc((eq.marca || "") + " " + (eq.modelo || "")) + '<span class="meta">' + esc(eq.certificadoHomologacion || "") + '</span></td><td class="num">' + esc(L.fmt(L.num(g.pire_dBm))) +
+          "</td><td>" + esc(planTexto(g)) + "</td><td>" + (g.tiempoDePermanencia400ms ? "Sí" : "No") + '</td><td class="num">' + esc(L.fmt(L.num(g.alcanceEstimado_km))) + "</td></tr>";
+      }).join("") + "</tbody></table></div>" +
+      '<div class="scroll" style="margin-top:10px"><table class="tabla"><thead><tr><th>Modelo de dispositivo</th><th>Certificado</th><th>Plan</th><th class="num">PIRE (dBm)</th><th class="num">Cantidad</th><th class="num">Mensajes por hora</th><th>SF</th></tr></thead><tbody>' +
+      devs.map(function (q) {
+        return "<tr><td>" + esc((q.marca || "") + " " + (q.modelo || "")) + "</td><td>" + esc(q.certificado || "") + "</td><td>" + esc(q.planDeCanales || "") + '</td><td class="num">' + esc(L.fmt(L.num(q.pireMaxima_dBm))) +
+          '</td><td class="num">' + esc(L.fmt(L.num(q.cantidadEstimada), 0)) + '</td><td class="num">' + esc(L.fmt(L.num(q.mensajesPorHora), 1)) + "</td><td>" + esc(q.factorDeEnsanchamientoTipico || "") + "</td></tr>";
+      }).join("") + "</tbody></table></div>" +
+      "<h3>Dictamen</h3>" +
+      '<div class="dictamen"><div class="campo"><label for="dic-estado">Estado</label><select id="dic-estado">' +
+      opciones([["recibido", "Recibido"], ["revision", "En revisión"], ["inscrito", "Inscrito"], ["observado", "Observado"], ["baja", "De baja"]], f.estado) + "</select></div>" +
+      '<div class="campo"><label for="dic-obs">Observaciones para el titular</label><textarea id="dic-obs" maxlength="2000">' + esc(d.observaciones || "") + "</textarea></div></div>" +
+      '<div class="acciones"><button type="button" class="boton" id="dic-guardar" data-id="' + esc(x.id) + '">Guardar dictamen</button>' +
+      '<button type="button" class="boton secundario" id="dic-descargar" data-id="' + esc(x.id) + '">Descargar el expediente (JSON)</button></div>' +
+      (d.fecha ? '<p class="nota" style="margin-top:8px">Último dictamen: ' + esc(fechaHora(d.fecha)) + ".</p>" : "");
+    if (foco && $(foco)) $(foco).focus({ preventScroll: true });
+  }
+  function guardarDictamen(id) {
+    if (!db || !esArcotel) return;
+    var estado = $("dic-estado").value, obs = $("dic-obs").value.trim().slice(0, 2000);
+    if (!NOMBRES_ESTADO[estado]) return;
+    var b = $("dic-guardar"); b.disabled = true;
+    db.collection("dictamenes").doc(id).set({ estado: estado, observaciones: obs, fecha: new Date().toISOString() }).then(function () {
+      dictamenSucio = false;
+      // Una baja dictada por la ARCOTEL retira la red del registro público.
+      if (estado === "baja" && registro.some(function (e) { return e.id === id; })) return db.collection("registros").doc(id).delete();
+    }).then(function () { avisarArcotel("Dictamen guardado: " + nombreEstado(estado) + ".", true); })
+      .catch(function () { avisarArcotel("No se pudo guardar el dictamen.", false); })
+      .then(function () { b.disabled = false; });
+  }
+  function dec(v, d) { var n = L.num(v); return isFinite(n) ? n.toFixed(d).replace(".", ",") : ""; }
+  function campoCsv(v) { var s = v === undefined || v === null ? "" : String(v); return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+  function exportarCsv() {
+    var filas = [["expediente", "estado", "ejemplo", "red", "titular", "identificacion", "regimen", "titulo_habilitante", "concentrador", "eui", "latitud", "longitud", "altura_m", "marca", "modelo", "certificado_homologacion", "pire_dBm", "plan_y_canales", "permanencia_400ms", "alcance_km", "tarifa_mensual_SBU", "presentado"].join(";")];
+    expedientes.forEach(function (x) {
+      var f = resumenExp(x), e = x.expediente || {};
+      (Array.isArray(e.concentradores) ? e.concentradores : []).forEach(function (g, i) {
+        var u = g.ubicacion || {}, eq = g.equipo || {};
+        filas.push([x.id, nombreEstado(f.estado), f.ejemplo ? "sí" : "no", f.red, f.titular, f.identificacion, NOMBRES_REGIMEN[f.regimen] || f.regimen, f.titulo, i + 1, g.eui, dec(u.latitud, 6), dec(u.longitud, 6), dec(g.alturaAntena_m, 1),
+          eq.marca, eq.modelo, eq.certificadoHomologacion, dec(g.pire_dBm, 1), planTexto(g), g.tiempoDePermanencia400ms ? "sí" : "no", dec(g.alcanceEstimado_km, 2),
+          f.regimen === "privada" || f.regimen === "servicio" ? "0,016" : "0", f.presentado].map(campoCsv).join(";"));
+      });
+    });
+    guardarArchivo("inventario_concentradores_" + hoyISO() + ".csv", "\ufeff" + filas.join("\r\n") + "\r\n", "text/csv", avisarArcotel).then(function (ok) {
+      if (ok) avisarArcotel("Inventario exportado: " + (filas.length - 1) + " concentradores.", true);
+      else if (ok === false) avisarArcotel("La descarga no está disponible en esta vista.", false);
+    });
+  }
+  function incorporarRecibido(archivo) {
+    if (!db || !esArcotel) return;
+    if (archivo.size > 1048576) { avisarArcotel("El archivo supera 1 MB; no parece un expediente.", false); return; }
+    var lector = new FileReader();
+    lector.onload = function () {
+      var x, estX;
+      try { x = JSON.parse(String(lector.result)); estX = desdeExpediente(x); } catch (err) { avisarArcotel("El archivo no es un expediente válido de este aplicativo.", false); return; }
+      var ahora = new Date().toISOString(), id = "archivo-" + Date.now().toString(36);
+      var publica = !!(x.declaraciones && x.declaraciones.publicacion);
+      var doc = limpio({ expediente: x, presentado: ahora, actualizado: ahora, canal: "archivo recibido", envios: 1, baja: false, ejemplo: false, publicado: publica });
+      db.collection("expedientes").doc(id).set(doc).then(function () {
+        if (publica) return db.collection("registros").doc(id).set(L.entradaRegistro(estX));
+      }).then(function () {
+        seleccion = id;
+        avisarArcotel("Expediente incorporado a la bandeja" + (publica ? " y publicado en el registro, como autorizó el titular." : "; el titular no autorizó su publicación."), true);
+        renderArcotel();
+      }).catch(function () { avisarArcotel("No se pudo incorporar el expediente.", false); });
+    };
+    lector.onerror = function () { avisarArcotel("No se pudo leer el archivo.", false); };
+    lector.readAsText(archivo);
+  }
+
+  function renderRegistro() {
+    var nota = $("estado-registro");
+    if (!EN_PLATAFORMA) nota.textContent = "Esta versión no está conectada a una base de datos, así que el registro público no está disponible.";
+    else if (estadoReg === "sin_db") nota.textContent = "El registro compartido no está disponible en esta vista. Puedes validar y descargar el expediente.";
+    else if (estadoReg === "error") nota.textContent = "No se pudo leer el registro compartido.";
+    else if (estadoReg === "conectando") nota.textContent = "Conectando con el registro…";
+    else nota.textContent = registro.length ? "Redes presentadas que autorizaron publicar sus datos técnicos." : "Aún no hay redes en el registro público. Aparecen aquí al presentar un expediente que autorice la publicación.";
+    $("lista-registro").innerHTML = registro.map(function (e) {
+      var sbs = {};
+      (e.concentradores || []).forEach(function (o) { (o.subbandas || []).forEach(function (k) { sbs[k] = true; }); });
+      var propia = !!miId && e.id === miId;
+      var puedeQuitar = esArcotel || propia;
+      var n = (e.concentradores || []).length;
+      return "<li><span>" + esc(e.red) + (e.ejemplo ? " (ejemplo ficticio)" : "") + (propia ? " (tu inscripción)" : "") + '<span class="meta">' + esc(NOMBRES_REGIMEN[e.regimen] || e.regimen) + ", " + n + (n === 1 ? " concentrador" : " concentradores") + ", " + (Object.keys(sbs).length ? Object.keys(sbs).map(function (k) { return "SB" + k; }).join(", ") : "sin subbandas AU915") + "</span></span>" +
+        (puedeQuitar ? '<button type="button" class="enlace-boton" data-quitar-reg="' + esc(e.id) + '">Retirar</button>' : "") + "</li>";
+    }).join("");
+  }
+
+  function avisar(texto, ok) { var el = $("mensaje-vivo"); el.textContent = texto; el.className = "mensaje-vivo " + (ok ? "ok" : "mal"); }
+
+  // ---- Eventos ----------------------------------------------------------------------
+  document.addEventListener("input", function (ev) {
+    var t = ev.target;
+    if (t.id === "filtro-texto") { renderArcotel(); return; }
+    if (t.id === "dic-obs") { dictamenSucio = true; return; }
+    if (t.hasAttribute("data-ruta")) {
+      fijar(t.getAttribute("data-ruta"), t.type === "checkbox" ? t.checked : t.value);
+    } else if (t.hasAttribute("data-gw")) {
+      var g = buscar(est.concentradores, t.getAttribute("data-gw"));
+      if (g) g[t.getAttribute("data-campo")] = t.value;
+    } else if (t.hasAttribute("data-dev")) {
+      var d = buscar(est.dispositivos, t.getAttribute("data-dev"));
+      if (d) d[t.getAttribute("data-campo")] = t.value;
+    } else return;
+    guardar(); actualizar();
+  });
+  document.addEventListener("change", function (ev) {
+    var t = ev.target;
+    if (t.type === "radio" && t.hasAttribute("data-ruta") && t.checked) { fijar(t.getAttribute("data-ruta"), t.value); guardar(); actualizar(); }
+    else if (t.id === "archivo" && t.files && t.files[0]) importar(t.files[0]);
+    else if (t.id === "archivo-recibido" && t.files && t.files[0]) incorporarRecibido(t.files[0]);
+    else if (t.id === "filtro-estado" || t.id === "filtro-regimen") renderArcotel();
+    else if (t.id === "dic-estado") dictamenSucio = true;
+  });
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest("button");
+    if (!b) return;
+    if (b.hasAttribute("data-gw-sb")) {
+      var g = buscar(est.concentradores, b.getAttribute("data-gw-sb"));
+      var k = Number(b.getAttribute("data-sb"));
+      if (g) {
+        var i = g.subbandas.indexOf(k);
+        if (i >= 0) g.subbandas.splice(i, 1); else g.subbandas.push(k);
+        g.subbandas.sort(function (a, c) { return a - c; });
+        b.setAttribute("aria-pressed", String(i < 0));
+        guardar(); actualizar();
+      }
+    } else if (b.hasAttribute("data-quitar-gw")) {
+      est.concentradores = est.concentradores.filter(function (x) { return x.uid !== b.getAttribute("data-quitar-gw"); });
+      renderListas(); guardar(); actualizar();
+    } else if (b.hasAttribute("data-quitar-dev")) {
+      est.dispositivos = est.dispositivos.filter(function (x) { return x.uid !== b.getAttribute("data-quitar-dev"); });
+      renderListas(); guardar(); actualizar();
+    } else if (b.id === "agregar-gw") {
+      est.concentradores.push(gwNuevo()); renderListas(); guardar(); actualizar();
+      var ult = est.concentradores[est.concentradores.length - 1];
+      var campo = $("gw-" + ult.uid + "-eui"); if (campo) campo.focus();
+    } else if (b.id === "agregar-dev") {
+      est.dispositivos.push(devNuevo()); renderListas(); guardar(); actualizar();
+      var ud = est.dispositivos[est.dispositivos.length - 1];
+      var cd = $("dev-" + ud.uid + "-marca"); if (cd) cd.focus();
+    } else if (b.hasAttribute("data-ancla")) {
+      var destino = $(b.getAttribute("data-ancla"));
+      if (destino) {
+        var bloque = destino.closest("details"); if (bloque) bloque.open = true;
+        destino.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+        if (typeof destino.focus === "function") destino.focus({ preventScroll: true });
+      }
+    } else if (b.id === "descargar") {
+      descargar();
+    } else if (b.id === "presentar") {
+      presentar();
+    } else if (b.id === "descargar-app") {
+      descargarApp();
+    } else if (b.id === "ir-arcotel") {
+      $("arcotel").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    } else if (b.id === "dar-baja") {
+      // La baja se confirma con un segundo clic en los 5 s siguientes.
+      if (Date.now() < confirmaBajaHasta) { confirmaBajaHasta = 0; darDeBaja(); }
+      else {
+        confirmaBajaHasta = Date.now() + 5000;
+        renderMiEstado();
+        setTimeout(function () { if (confirmaBajaHasta && Date.now() >= confirmaBajaHasta) { confirmaBajaHasta = 0; renderMiEstado(); } }, 5100);
+      }
+    } else if (b.id === "exportar-csv") {
+      exportarCsv();
+    } else if (b.id === "importar-recibido") {
+      $("archivo-recibido").value = ""; $("archivo-recibido").click();
+    } else if (b.hasAttribute("data-ver")) {
+      seleccion = b.getAttribute("data-ver"); dictamenSucio = false;
+      renderArcotel(); renderDetalle();
+      $("arcotel-detalle").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+    } else if (b.id === "cerrar-detalle") {
+      seleccion = null; dictamenSucio = false; renderDetalle(); renderArcotel();
+    } else if (b.id === "dic-guardar") {
+      guardarDictamen(b.getAttribute("data-id"));
+    } else if (b.id === "dic-descargar") {
+      var xd = buscarExp(b.getAttribute("data-id"));
+      if (xd) guardarArchivo("expediente_" + xd.id + ".json", JSON.stringify(xd.expediente || {}, null, 2), "application/json", avisarArcotel).then(function (ok) {
+        if (ok) avisarArcotel("Expediente descargado.", true); else if (ok === false) avisarArcotel("La descarga no está disponible en esta vista.", false);
+      });
+    } else if (b.id === "cargar") {
+      $("archivo").value = ""; $("archivo").click();
+    } else if (b.id === "nuevo") {
+      if (b.getAttribute("data-confirmar") === "1") {
+        est = estadoNuevo();
+        try { localStorage.removeItem(CLAVE); } catch (err) { /* sin almacenamiento */ }
+        sincronizarEstaticos(); renderListas(); actualizar();
+        b.removeAttribute("data-confirmar"); b.textContent = "Empezar un expediente nuevo";
+        avisar("Se inició un expediente nuevo y se borró el borrador de este navegador.", true);
+      } else {
+        b.setAttribute("data-confirmar", "1"); b.textContent = "Confirmar: borrar el borrador";
+        setTimeout(function () { if (b.getAttribute("data-confirmar") === "1") { b.removeAttribute("data-confirmar"); b.textContent = "Empezar un expediente nuevo"; } }, 5000);
+      }
+    } else if (b.hasAttribute("data-quitar-reg")) {
+      retirar(b.getAttribute("data-quitar-reg"));
+    }
+  });
+
+  // ---- Expediente: descarga e importación ----------------------------------------------------
+  function texto(v) { return v === undefined || v === null || (typeof v === "number" && !isFinite(v)) ? "" : String(v); }
+  function coma(v) { return texto(v).replace(".", ","); }
+  function desdeExpediente(x) {
+    if (!x || typeof x !== "object" || !x.titular || !Array.isArray(x.concentradores)) throw new Error("formato");
+    var e = estadoNuevo();
+    ["tipoPersona", "identificacion", "nombre", "correo", "telefono"].forEach(function (k) { if (x.titular[k] !== undefined) e.titular[k] = texto(x.titular[k]); });
+    if (x.regimen && x.regimen.tipo) e.regimen = String(x.regimen.tipo);
+    var rd = (x.regimen && x.regimen.datos) || {};
+    Object.keys(e.regimenDatos).forEach(function (k) { if (rd[k] !== undefined) e.regimenDatos[k] = typeof e.regimenDatos[k] === "boolean" ? !!rd[k] : texto(rd[k]); });
+    var nr = x.nucleoDeRed || {};
+    Object.keys(e.red).forEach(function (k) { if (nr[k] !== undefined) e.red[k] = typeof e.red[k] === "boolean" ? !!nr[k] : texto(nr[k]); });
+    var pv = x.parametrosDeValidacion || {};
+    Object.keys(e.parametros).forEach(function (k) { if (isFinite(L.num(pv[k]))) e.parametros[k] = L.num(pv[k]); });
+    e.concentradores = x.concentradores.map(function (c) {
+      var g = gwNuevo();
+      g.eui = texto(c.eui); g.sitio = texto(c.sitio);
+      if (c.ubicacion) g.ubicacion = c.ubicacion.texto ? texto(c.ubicacion.texto) : coma(c.ubicacion.latitud) + "; " + coma(c.ubicacion.longitud);
+      g.altura = texto(c.alturaAntena_m);
+      var eq = c.equipo || {};
+      g.marca = texto(eq.marca); g.modelo = texto(eq.modelo); g.homologacion = texto(eq.certificadoHomologacion);
+      g.potencia = texto(c.potenciaConducida_dBm); g.ganancia = texto(c.gananciaAntena_dBi); g.perdidas = texto(c.perdidas_dB);
+      g.plan = texto(c.planDeCanales) || "AU915";
+      g.subbandas = (c.subbandasDeSubida || []).map(function (s) { return Number(String(s).replace("SB", "")); });
+      g.canales = (c.canalesAS923_MHz || []).map(coma).join("; ");
+      if (c.anchoBandaAS923_kHz) g.bw = texto(c.anchoBandaAS923_kHz);
+      g.dwell = c.tiempoDePermanencia400ms ? "1" : "0";
+      if (c.estacionIMT70Cercana) g.imt70 = texto(c.estacionIMT70Cercana);
+      return g;
+    });
+    e.dispositivos = (x.flotaDeDispositivos || []).map(function (d) {
+      var n = devNuevo();
+      n.marca = texto(d.marca); n.modelo = texto(d.modelo); n.certificado = texto(d.certificado);
+      n.plan = texto(d.planDeCanales) || "AU915"; n.pire = texto(d.pireMaxima_dBm); n.clase = texto(d.clase) || "A";
+      n.cantidad = texto(d.cantidadEstimada); n.mensajesHora = texto(d.mensajesPorHora); n.sf = texto(d.factorDeEnsanchamientoTipico) || "SF9";
+      return n;
+    });
+    // Las declaraciones se confirman de nuevo en cada presentación.
+    e.declaraciones = { sitios: false, publicacion: false, veracidad: false };
+    return completar(e);
+  }
+  function importar(archivo) {
+    if (archivo.size > 1048576) { avisar("El archivo supera 1 MB; no parece un expediente.", false); return; }
+    var lector = new FileReader();
+    lector.onload = function () {
+      try {
+        est = desdeExpediente(JSON.parse(String(lector.result)));
+        sincronizarEstaticos(); renderListas(); guardar(); actualizar();
+        avisar("Expediente cargado. Revísalo y confirma de nuevo las declaraciones de RL-3 y RL-5.", true);
+      } catch (err) { avisar("El archivo no es un expediente válido de este aplicativo.", false); }
+    };
+    lector.onerror = function () { avisar("No se pudo leer el archivo.", false); };
+    lector.readAsText(archivo);
+  }
+  function descargar() {
+    var contenido = JSON.stringify(L.expediente(est, mensajes), null, 2);
+    var nombre = "expediente_lorawan_" + hoyISO() + ".json";
+    guardarArchivo(nombre, contenido, "application/json").then(function (ok) {
+      if (ok) { avisar("Expediente descargado." + (EN_PLATAFORMA ? "" : " Entrégalo a la ARCOTEL para presentarlo."), true); return; }
+      if (ok === false) {
+        var det = $("json").closest("details"); if (det) det.open = true;
+        $("json").focus(); $("json").select();
+        avisar("La descarga no está disponible en esta vista; copia el expediente desde el recuadro.", false);
+      }
+    });
+  }
+
+  // ---- Registro público: cada cuenta escribe solo su inscripción; la ARCOTEL puede retirar cualquiera --
+  function retirar(idDoc) {
+    if (!db) return;
+    db.collection("registros").doc(idDoc).delete().then(function () {
+      // El expediente sigue en la bandeja de la ARCOTEL, ya sin publicación.
+      var x = idDoc === miId ? miExp : buscarExp(idDoc);
+      if (x && x.publicado) return db.collection("expedientes").doc(idDoc).update({ publicado: false });
+    }).then(function () {
+      avisar("Red retirada del registro público; el expediente sigue presentado a la ARCOTEL.", true);
+    }).catch(function () { avisar("No se pudo retirar la red del registro público.", false); });
+  }
+
+  // ---- Inicio --------------------------------------------------------------------------
+  if (!EN_PLATAFORMA) $("banda-offline").classList.remove("oculto");
+  sincronizarEstaticos();
+  renderListas();
+  actualizar();
+
+  // Si se publica una versión nueva mientras alguien llena el formulario, la página se recarga:
+  // el estado se entrega a la versión nueva para no perder lo escrito.
+  var hot = window.servicios && window.servicios.hot;
+  if (hot && typeof hot.snapshot === "function") hot.snapshot(function () { return { estado: est }; });
+  if (hot && typeof hot.ready === "function") {
+    hot.ready(function (datos) {
+      var e = datos && datos.estado;
+      if (!e || !e.titular || !Array.isArray(e.concentradores)) return;
+      try { est = completar(JSON.parse(JSON.stringify(e))); } catch (err) { return; }
+      sincronizarEstaticos();
+      renderListas();
+      actualizar();
+      guardar();
+    });
+  }
+
+  if (window.servicios && typeof window.servicios.use === "function") {
+    Promise.all([window.servicios.use("db"), window.servicios.use("user"), window.servicios.use("downloads")]).then(function (r) {
+      db = r[0]; usuario = r[1]; descargas = r[2];
+      var esperas = [];
+      // Cada consulta se protege por separado: si una falta en esta versión de la plataforma, las demás siguen.
+      var pedir = function (fn, fijarValor) {
+        try { esperas.push(Promise.resolve(fn()).then(fijarValor).catch(function () {})); } catch (err) { /* no disponible */ }
+      };
+      if (usuario) {
+        pedir(function () { return usuario.id(); }, function (v) { miId = v; });
+        pedir(function () { return usuario.can("data.write"); }, function (v) { puedeEscribir = v; });
+        pedir(function () { return usuario.isOwner(); }, function (v) { esDueno = !!v; });
+        pedir(function () { return usuario.canEdit(); }, function (v) { esArcotel = !!v; });
+      }
+      return Promise.all(esperas);
+    }).then(function () {
+      esArcotel = esArcotel || esDueno;
+      if (!db) { estadoReg = "sin_db"; actualizar(); return; }
+      db.collection("registros").onSnapshot(function (snap) {
+        registro = snap.docs.map(function (d) { var x = d.data() || {}; return Object.assign({}, x, { id: d.id }); });
+        estadoReg = "listo";
+        actualizar();
+        if (esArcotel && seleccion) renderArcotel();
+      }, function () { estadoReg = "error"; actualizar(); });
+      if (miId) {
+        // Expediente propio y dictamen: las reglas solo dejan leer los de esta cuenta.
+        db.collection("expedientes").doc(miId).onSnapshot(function (s) { miExp = s.exists ? Object.assign({}, s.data()) : null; actualizar(); }, function () {});
+        db.collection("dictamenes").doc(miId).onSnapshot(function (s) { miDictamen = s.exists ? Object.assign({}, s.data()) : null; renderMiEstado(); }, function () {});
+      }
+      if (esArcotel) {
+        renderArcotel();
+        db.collection("expedientes").onSnapshot(function (snap) {
+          expedientes = snap.docs.map(function (d) { return Object.assign({}, d.data() || {}, { id: d.id }); });
+          renderArcotel();
+        }, function () { avisarArcotel("No se pudo leer la bandeja de expedientes.", false); });
+        db.collection("dictamenes").onSnapshot(function (snap) {
+          var m = {};
+          snap.docs.forEach(function (d) { m[d.id] = Object.assign({}, d.data() || {}); });
+          dictamenes = m;
+          renderArcotel();
+        }, function () {});
+      }
+    }).catch(function () { estadoReg = "sin_db"; actualizar(); });
+  } else {
+    estadoReg = "sin_db";
+    actualizar();
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "Si usa este software, cítelo con estos datos."
+title: "Registro de redes LoRaWAN en Ecuador — prototipo"
+version: "1.0"
+date-released: "2026-12-21"
+license: MIT
+authors:
+  - family-names: "Barrera Saavedra"
+    given-names: "Karla Victoria"
+    affiliation: "Universidad de Cuenca"
+repository-code: "https://github.com/USUARIO/registro-lorawan"
+keywords:
+  - LoRaWAN
+  - espectro radioeléctrico
+  - ARCOTEL
+  - registro
+  - Ecuador
