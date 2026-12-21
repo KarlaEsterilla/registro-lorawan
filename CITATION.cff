@@ -4,6 +4,7 @@ title: "Registro de redes LoRaWAN en Ecuador — prototipo"
 version: "1.0"
 date-released: "2026-12-21"
 license: MIT
+doi: "10.5281/zenodo.25466993"
 authors:
   - family-names: "Barrera Saavedra"
     given-names: "Karla Victoria"

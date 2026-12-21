@@ -4,6 +4,8 @@ Prototipo de aplicativo web para declarar redes LoRaWAN en la banda de 915–928
 
 **Versión en línea:** https://karlaesterilla.github.io/registro-lorawan/
 
+**Versión archivada (Zenodo):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25466993.svg)](https://doi.org/10.5281/zenodo.25466993)
+
 ![Vista general del aplicativo](capturas/vista_general.png)
 
 ## Qué hace
@@ -35,4 +37,4 @@ Es un prototipo académico. No es un trámite oficial de la Agencia de Regulaci�
 
 ## Cómo citar
 
-Barrera Saavedra, K. V. (2026). *Registro de redes LoRaWAN en Ecuador — prototipo* (versión 1.0) [Software]. Universidad de Cuenca. https://github.com/KarlaEsterilla/registro-lorawan
+Barrera Saavedra, K. V. (2026). *Registro de redes LoRaWAN en Ecuador — prototipo* (versión 1.0) [Software]. Universidad de Cuenca. https://doi.org/10.5281/zenodo.25466993
